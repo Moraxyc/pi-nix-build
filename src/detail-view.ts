@@ -29,6 +29,9 @@ import { dependencyForest, type TreeNode } from "./tree.ts";
 const SIDE_BY_SIDE_MIN_WIDTH = 100;
 const TREE_PANE_SHARE = 0.45;
 const TREE_PANE_MAX_WIDTH = 70;
+/** Narrowest panes a dragged divider leaves. */
+const TREE_PANE_MIN_WIDTH = 12;
+const LOG_PANE_MIN_WIDTH = 20;
 /** Title, status, rule, and footer. */
 const CHROME_ROWS = 4;
 const WHEEL_LINES = 3;
@@ -39,6 +42,15 @@ const NAME_ROOM = 32;
 
 type Viewer = "pager" | "editor";
 type ViewMode = "tree" | "summary" | "help";
+/** What a click on a footer button or the log's position hint does. */
+type Action = "tab" | "open" | "help" | "back" | "close" | "follow";
+
+interface Region {
+  row: number;
+  start: number;
+  end: number;
+  action: Action;
+}
 
 interface TreeLine {
   /** Unset for rows that cannot be selected, such as transfers. */
@@ -96,6 +108,13 @@ export class DetailView implements Component {
   private bodyHeight = 0;
   private treePane: Pane = { top: 0, left: 0, width: 0, height: 0 };
   private logPane: Pane = { top: 0, left: 0, width: 0, height: 0 };
+  /** Tree pane width set by dragging the divider; unset uses the default share. */
+  private treeWidth: number | undefined;
+  private sideBySide = false;
+  private dragging = false;
+  /** Clickable spans of the last render. */
+  private regions: Region[] = [];
+  private hovered: Action | "divider" | undefined;
 
   constructor(
     tui: TUI,
@@ -118,14 +137,19 @@ export class DetailView implements Component {
     const now = Date.now();
     const bodyHeight = height - CHROME_ROWS;
     this.bodyHeight = bodyHeight;
+    this.regions = [];
     if (this.view === "summary") return this.renderSummary(width, height, details, now);
     if (this.view === "help") return this.renderHelp(width, height, details, now);
 
     this.rows = this.treeLines(now);
     this.selectDefault();
     const sideBySide = width >= SIDE_BY_SIDE_MIN_WIDTH;
+    this.sideBySide = sideBySide;
     if (sideBySide) {
-      const treeWidth = Math.min(TREE_PANE_MAX_WIDTH, Math.floor(width * TREE_PANE_SHARE));
+      const treeWidth = clampTreeWidth(
+        this.treeWidth ?? Math.min(TREE_PANE_MAX_WIDTH, Math.floor(width * TREE_PANE_SHARE)),
+        width,
+      );
       this.treePane = { top: 3, left: 0, width: treeWidth, height: bodyHeight };
       this.logPane = {
         top: 3,
@@ -147,7 +171,10 @@ export class DetailView implements Component {
       theme.fg("borderMuted", "─".repeat(width)),
     ];
     if (sideBySide) {
-      const border = theme.fg("borderMuted", "│");
+      const border = theme.fg(
+        this.dragging || this.hovered === "divider" ? "accent" : "borderMuted",
+        "│",
+      );
       for (let i = 0; i < bodyHeight; i++) {
         lines.push(`${fitTo(tree[i] ?? "", this.treePane.width)}${border}${log[i] ?? ""}`);
       }
@@ -202,8 +229,12 @@ export class DetailView implements Component {
       row("Esc / q", "Close detail view"),
       "",
       ` ${theme.bold("Mouse (fullscreen mode)")}`,
-      row("Click", "Select derivation in tree"),
+      row("Click", "Select derivation in tree, or a key in the footer"),
+      row("Double-click", "Open derivation's build log in $PAGER"),
       row("Wheel", "Select in tree, scroll log or summary (Shift: sideways)"),
+      row("Drag │", "Resize dependency tree"),
+      row("↓ N newer lines", "Click to follow the log again"),
+      row("Click anywhere", "Leave this help"),
     ];
     return this.finishFrame(lines, height, width);
   }
@@ -211,17 +242,36 @@ export class DetailView implements Component {
   private finishFrame(lines: string[], height: number, width: number): string[] {
     while (lines.length < height - 1) lines.push("");
     lines.length = height - 1;
-    lines.push(
-      this.notice ? this.theme.fg("warning", this.notice) : this.theme.fg("dim", this.footer()),
-    );
+    lines.push(this.notice ? this.theme.fg("warning", this.notice) : this.footer(height - 1));
     return lines.map((line) => truncateToWidth(line, width));
+  }
+
+  private toggleSummary(): void {
+    this.view = this.view === "tree" ? "summary" : "tree";
+  }
+
+  private openHelp(): void {
+    if (this.view === "help") return;
+    this.beforeHelp = this.view;
+    this.view = "help";
+  }
+
+  private act(action: Action): void {
+    // The buttons move with the view; the next mouse move finds them again.
+    this.hovered = undefined;
+    if (action === "close") this.close();
+    else if (action === "back") this.view = this.beforeHelp;
+    else if (action === "tab") this.toggleSummary();
+    else if (action === "help") this.openHelp();
+    else if (action === "follow") this.logScroll = 0;
+    else void this.openLog("pager");
   }
 
   handleInput(data: string): void {
     const kb = this.keybindings;
     if (this.view === "help") {
       if (kb.matches(data, "tui.select.cancel") || data === "?" || data === "q") {
-        this.view = this.beforeHelp;
+        this.act("back");
         this.tui.requestRender();
       }
       return;
@@ -232,13 +282,12 @@ export class DetailView implements Component {
     }
     this.notice = undefined;
     if (data === "?") {
-      this.beforeHelp = this.view;
-      this.view = "help";
+      this.openHelp();
       this.tui.requestRender();
       return;
     }
     if (matchesKey(data, "tab")) {
-      this.view = this.view === "tree" ? "summary" : "tree";
+      this.toggleSummary();
       this.tui.requestRender();
       return;
     }
@@ -271,6 +320,41 @@ export class DetailView implements Component {
   }
 
   handleMouse(event: TuiMouseEvent) {
+    if (this.dragging) {
+      if (event.type === "drag") this.treeWidth = clampTreeWidth(event.x, event.width);
+      else if (event.type === "release") this.dragging = false;
+      return { handled: true, render: true };
+    }
+    const region = this.regions.find(
+      (region) => event.y === region.row && event.x >= region.start && event.x < region.end,
+    );
+    const onDivider =
+      this.view === "tree" &&
+      this.sideBySide &&
+      event.x === this.treePane.width &&
+      event.y >= this.treePane.top &&
+      event.y < this.treePane.top + this.treePane.height;
+    if (event.type === "move") {
+      const hovered = region?.action ?? (onDivider ? "divider" : undefined);
+      if (hovered === this.hovered) return { handled: true, render: false };
+      this.hovered = hovered;
+      return { handled: true, render: true };
+    }
+    if (event.type === "press" && event.button === "left" && onDivider) {
+      this.dragging = true;
+      return { handled: true };
+    }
+    if (event.type === "click" && event.button === "left") {
+      this.notice = undefined;
+      if (region) {
+        this.act(region.action);
+        return { handled: true };
+      }
+      if (this.view === "help") {
+        this.act("back");
+        return { handled: true };
+      }
+    }
     if (this.view !== "tree") {
       if (this.view === "summary" && event.type === "wheel" && event.wheelDelta) {
         this.scrollSummary(Math.sign(event.wheelDelta) * WHEEL_LINES);
@@ -286,16 +370,47 @@ export class DetailView implements Component {
     } else if (event.type === "click" && event.button === "left" && inTree) {
       const drv = this.rows[this.treeScroll + event.y - this.treePane.top]?.drv;
       if (drv) this.select(drv);
+      if (drv && event.clickCount === 2) void this.openLog("pager");
     }
     return { handled: true };
   }
 
   invalidate(): void {}
 
-  private footer(): string {
-    if (this.view === "help") return "? / Esc back";
-    if (this.view === "summary") return "↑↓/PgUp/PgDn scroll · Tab tree · ? help · Esc close";
-    return "↑↓ select · PgUp/Dn log · Tab summary · o/e open · ? help · Esc close";
+  /** Key hints; those with an action also work as buttons. */
+  private footer(row: number): string {
+    const keys: [string, Action?][] =
+      this.view === "help"
+        ? [["? / Esc back", "back"]]
+        : this.view === "summary"
+          ? [
+              ["↑↓/PgUp/PgDn scroll"],
+              ["Tab tree", "tab"],
+              ["? help", "help"],
+              ["Esc close", "close"],
+            ]
+          : [
+              ["↑↓ select"],
+              ["PgUp/Dn log"],
+              ["Tab summary", "tab"],
+              ["o/e open", "open"],
+              ["? help", "help"],
+              ["Esc close", "close"],
+            ];
+    const theme = this.theme;
+    const separator = " · ";
+    let column = 0;
+    return keys
+      .map(([label, action]) => {
+        const start = column;
+        column += visibleWidth(label) + separator.length;
+        if (!action) return theme.fg("dim", label);
+        this.regions.push({ row, start, end: start + visibleWidth(label), action });
+        return this.hovered === action
+          ? theme.fg("text", theme.bold(label))
+          : theme.fg("dim", label);
+      })
+      .join(theme.fg("dim", separator));
   }
 
   private summaryContent(
@@ -439,8 +554,15 @@ export class DetailView implements Component {
     this.logScroll = Math.min(this.logScroll, maxScroll);
     const end = lines.length - this.logScroll;
     const shown = lines.slice(Math.max(0, end - room), end);
-    const position =
-      this.logScroll > 0 ? theme.fg("warning", `  ↓ ${this.logScroll} newer lines`) : "";
+    const header = ` ${about.join("  ")}`;
+    let position = "";
+    if (this.logScroll > 0) {
+      const hint = `↓ ${this.logScroll} newer lines`;
+      const start = this.logPane.left + visibleWidth(header) + 2;
+      const end = start + visibleWidth(hint);
+      this.regions.push({ row: this.logPane.top, start, end, action: "follow" });
+      position = `  ${this.hovered === "follow" ? theme.fg("text", theme.bold(hint)) : theme.fg("warning", hint)}`;
+    }
     const empty =
       lines.length > 0
         ? []
@@ -451,7 +573,7 @@ export class DetailView implements Component {
             ),
           ];
     return [
-      ` ${about.join("  ")}${position}`,
+      `${header}${position}`,
       ...empty,
       ...shown.map((line) => ` ${theme.fg("toolOutput", line)}`),
     ];
@@ -548,6 +670,10 @@ function inside(pane: Pane, event: TuiMouseEvent): boolean {
     event.x >= pane.left &&
     event.x < pane.left + pane.width
   );
+}
+
+function clampTreeWidth(treeWidth: number, width: number): number {
+  return Math.max(TREE_PANE_MIN_WIDTH, Math.min(treeWidth, width - LOG_PANE_MIN_WIDTH - 1));
 }
 
 function fitTo(text: string, width: number): string {
