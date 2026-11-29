@@ -1,7 +1,7 @@
 import { type Static, Type } from "typebox";
 import { type BuildDetails, total } from "../details.ts";
 import { formatDuration, formatPeer } from "../format.ts";
-import { excerptLog, excerptStart } from "../nix/excerpt.ts";
+import { excerptLog, excerptSummary } from "../nix/excerpt.ts";
 import type { Build, BuildState } from "../nix/state.ts";
 import { StringEnum } from "../schema.ts";
 
@@ -290,7 +290,7 @@ function failedReport(build: Build): string {
   const lines = [buildLine(build)];
   if (build.log.length > 0) {
     const excerpt = excerptLog(build.log, build.logLines - build.log.length);
-    lines.push(`Log excerpt (${excerpt.total} lines, ${excerptStart(excerpt)}):`, ...excerpt.rows);
+    lines.push(`Log excerpt (${excerptSummary(excerpt)}):`, ...excerpt.rows);
   } else if (build.error) {
     lines.push(build.error);
   }

@@ -17,7 +17,7 @@ import type { LiveRun } from "./live.ts";
 import { diagnoseErrors, formatHintLine } from "./nix/diagnostics.ts";
 import { type DrvContext, formatDrvContextText, readDrvContexts } from "./nix/drv.ts";
 import type { SessionDrvTracker } from "./nix/drv-session.ts";
-import { errorSignature, excerptLog, excerptStart } from "./nix/excerpt.ts";
+import { errorSignature, excerptLog, excerptSummary } from "./nix/excerpt.ts";
 import {
   computeRebuildFrontier,
   hasNotableFrontier,
@@ -429,7 +429,7 @@ function failureLines(
     return lines;
   }
   if (excerpt) {
-    lines.push(`Log excerpt (${excerpt.total} lines, ${excerptStart(excerpt)}):`, ...excerpt.rows);
+    lines.push(`Log excerpt (${excerptSummary(excerpt)}):`, ...excerpt.rows);
   } else if (build.log?.length) {
     lines.push(`Last ${build.log.length} log lines:`, ...build.log);
   } else if (build.error && !mismatched) {

@@ -1,3 +1,4 @@
+import { plural } from "../format.ts";
 import { stripStoreHashes } from "./store.ts";
 
 /** Lines kept before and after the anchor, and at the end of the log. */
@@ -97,11 +98,13 @@ export function excerptLog(log: readonly string[], skipped = 0): LogExcerpt {
   };
 }
 
-/** Where the excerpt starts, for its heading. */
-export function excerptStart(excerpt: LogExcerpt): string {
-  return excerpt.anchorLine !== undefined
-    ? `error found at line ${excerpt.anchorLine}`
-    : "no error line found, showing the end";
+/** The log size and where the excerpt starts, for its heading. */
+export function excerptSummary(excerpt: LogExcerpt): string {
+  const start =
+    excerpt.anchorLine !== undefined
+      ? `error found at line ${excerpt.anchorLine}`
+      : "no error line found, showing the end";
+  return `${plural(excerpt.total, "line")}, ${start}`;
 }
 
 /** Strips what differs between builds of the same source: store hashes and build directories. */

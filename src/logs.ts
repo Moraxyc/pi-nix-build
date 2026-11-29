@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { formatPeer, splitLines } from "./format.ts";
+import { formatPeer, plural, splitLines } from "./format.ts";
 import { boundOutput, buildMatcher, listBuilds, matchBuilds } from "./jobs/query.ts";
-import { excerptLog, excerptStart } from "./nix/excerpt.ts";
+import { excerptLog, excerptSummary } from "./nix/excerpt.ts";
 import { type Build, logLine } from "./nix/state.ts";
 import { readBuildLog } from "./runner.ts";
 import type { SessionRun } from "./runs.ts";
@@ -11,6 +11,14 @@ const NIX_LOG_TIMEOUT_MS = 60_000;
 const NIX_LOG_MAX_BYTES = 256 * 1024 * 1024;
 /** Store paths and installables that `nix log` can look up outside this session's runs. */
 const STORE_LOOKUP = /^\/|[#:]|^\./;
+/**
+ * A stored log keeps lines a run's log does not show as builder output: structured `@nix` records
+ * such as phase changes, and, from a remote builder, the substituter queries before the build.
+ * Dropping them keeps line numbers the same as for the run's log.
+ */
+const NIX_RECORD = /^@nix /;
+/** A substituter is a store URL of any scheme: `https://`, `s3://`, `file://` and so on. */
+const NARINFO_QUERY = /^[a-z][a-z0-9+.-]*:\/\/\S+\.narinfo(?:\?\S*)?$/i;
 
 export const DEFAULT_LOG_LIMIT = 100;
 export const MAX_LOG_LIMIT = 2_000;
@@ -39,7 +47,7 @@ export function queryLines(lines: readonly string[], query: Omit<LogQuery, "drv"
   const total = lines.length;
   if (total === 0) return { summary: "0 lines", body: "" };
   if (offset !== undefined && offset > total) {
-    return { summary: `offset ${offset} is past end of log (${total} lines)`, body: "" };
+    return { summary: `offset ${offset} is past end of log (${plural(total, "line")})`, body: "" };
   }
 
   if (pattern !== undefined) {
@@ -128,7 +136,9 @@ async function nixLog(target: string, cwd: string): Promise<string[]> {
       timeout: NIX_LOG_TIMEOUT_MS,
       maxBuffer: NIX_LOG_MAX_BYTES,
     });
-    return splitLines(stdout.trimEnd()).map(logLine);
+    const lines = splitLines(stdout.trimEnd()).filter((line) => !NIX_RECORD.test(line));
+    const start = lines.findIndex((line) => !NARINFO_QUERY.test(line));
+    return lines.slice(start < 0 ? lines.length : start).map(logLine);
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr?.trim();
     throw new Error(stderr || (error as Error).message);
@@ -138,7 +148,7 @@ async function nixLog(target: string, cwd: string): Promise<string[]> {
 function formatLog(lead: string, lines: readonly string[], query: LogQuery): string {
   if (query.pattern === undefined && query.offset === undefined && query.limit === undefined) {
     const excerpt = excerptLog(lines);
-    return `${lead} — excerpt of ${excerpt.total} lines, ${excerptStart(excerpt)}; pass offset, limit or pattern for more\n\n${excerpt.rows.join("\n")}`;
+    return `${lead} — excerpt of ${excerptSummary(excerpt)}; pass offset, limit or pattern for more\n\n${excerpt.rows.join("\n")}`;
   }
   const { summary, body } = queryLines(lines, query);
   return body ? `${lead} — ${summary}\n\n${body}` : `${lead} — ${summary}`;
@@ -168,7 +178,7 @@ function searchLines(
     if (matched.length < options.limit) matched.push(i);
   }
   if (matched.length === 0)
-    return { summary: `0 matches in ${total} lines for ${label}`, body: "" };
+    return { summary: `0 matches in ${plural(total, "line")} for ${label}`, body: "" };
 
   const matchedSet = new Set(matched);
   const ranges: { from: number; to: number }[] = [];
@@ -201,7 +211,7 @@ function searchLines(
       : `${totalMatches} ${totalMatches === 1 ? "match" : "matches"}`;
   const cutNote = cut.truncated ? ", output truncated at byte limit" : "";
   return {
-    summary: `${count} in ${total} lines for ${label}${cutNote}${next}`,
+    summary: `${count} in ${plural(total, "line")} for ${label}${cutNote}${next}`,
     body: cut.content,
   };
 }
