@@ -24,7 +24,7 @@ const TAB_WIDTH = 8;
  * One terminal row of builder output: escape sequences removed, the text after the last carriage
  * return kept (progress bars redraw with \r), tabs expanded, and other control characters dropped.
  */
-function logLine(raw: string): string {
+export function logLine(raw: string): string {
   const text = stripVTControlCharacters(raw);
   const shown = text.slice(text.lastIndexOf("\r") + 1);
   let line = "";

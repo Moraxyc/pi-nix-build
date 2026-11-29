@@ -303,9 +303,8 @@ export function jobStatus(job: Job, now: number): string {
   if (failed.length > 0)
     lines.push(`Failed so far: ${failed.map((build) => build.name).join(", ")}`);
   lines.push(...watchLines(job));
-  lines.push(`Raw Nix log (internal-json): ${details.logFile}`);
   lines.push(
-    'Use nix_jobs action: "log" to read derivation logs, or action: "drv" to inspect a derivation context.',
+    'Use nix_log to read derivation logs, or nix_jobs action: "drv" to inspect a derivation context.',
   );
   return lines.join("\n");
 }

@@ -34,6 +34,9 @@ const NIX_BUILD_COMMAND = new RegExp(
 const NIX_CHECK_COMMAND = new RegExp(
   `${COMMAND_PREFIX.source}(nix\\s+flake\\s+check)(?=\\s|$|[;&|)])`,
 );
+const NIX_LOG_COMMAND = new RegExp(
+  `${COMMAND_PREFIX.source}(nix\\s+log|nix-store\\s+(?:-l|--read-log|--log))(?=\\s|$|[;&|)])`,
+);
 
 /** The command of a bash call, or of a pi-processes `process start`. */
 function shellCommand(event: ToolCallEvent): string | undefined {
@@ -73,6 +76,16 @@ export function registerBashHook(pi: ExtensionAPI): void {
         block: true,
         reason: `Use the ${TOOL_NAMES.check} tool instead of running \`nix flake check\` ${where} (pass ${CHECK_PARAMS[0]}, ${CHECK_PARAMS[1]} or ${CHECK_PARAMS[2]}; extra flags like --keep-going go in ${CHECK_EXTRA_PARAM}). It shows the user check progress and returns failed check logs.`,
       };
+    }
+
+    if (active.includes(TOOL_NAMES.log)) {
+      const match = NIX_LOG_COMMAND.exec(command);
+      if (match) {
+        return {
+          block: true,
+          reason: `Use the ${TOOL_NAMES.log} tool instead of running \`${match[1].replace(/\s+/, " ")}\` (pass the store path or installable as drv). It returns the error excerpt and can search or page the log by line number.`,
+        };
+      }
     }
   });
 }

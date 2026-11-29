@@ -30,7 +30,8 @@ Surfaces failed derivations, trailing log lines, dependency blocks (`⊘`), and 
 - **Fullscreen detail view**: Inspects all derivations and their captured logs during or after a build.
 - **Flake and non-flake support**: Supports `nix build` (flake installables), `nix-build` (files, expressions, and attribute paths), and `nix flake check` (`nix_check`).
 - **Nix evaluation**: `nix_eval` returns values from `nix eval` or `nix-instantiate --eval`, as JSON by default, with Nix's error trace on failure and live progress when evaluation fetches sources or builds derivations.
-- **Failure diagnostics**: Reports failed derivations, trailing log lines, fixed-output hash mismatches, evaluation errors, and full log paths directly to pi.
+- **Failure diagnostics**: Reports failed derivations with the error part of their logs, fixed-output hash mismatches, and evaluation errors. Notes when a failure repeats an earlier one unchanged.
+- **Build logs**: `nix_log` reads or searches the log of any derivation built in the session, or of a store path through `nix log`.
 - **Background builds and watches**: Runs long builds and flake checks in the background with event notifications, and registers jobs in `/ps` when [`pi-processes`](https://github.com/aliou/pi-processes) is loaded.
 - **Command redirection**: Intercepts `nix build`, `nix-build`, and `nix flake check` invocations in shell and process tools, routing them through `nix_build` or `nix_check`.
 

@@ -7,6 +7,7 @@ import { registerBuildTool } from "./tools/build.ts";
 import { registerCheckTool } from "./tools/check.ts";
 import { registerEvalTool } from "./tools/eval.ts";
 import { registerJobsTool } from "./tools/jobs.ts";
+import { registerLogTool } from "./tools/log.ts";
 import { DETAILS_KEY, ProgressWidget, TOGGLE_KEY } from "./widget.ts";
 
 export default function (pi: ExtensionAPI) {
@@ -18,6 +19,7 @@ export default function (pi: ExtensionAPI) {
   registerCheckTool(pi, widget, jobs, sessionDrvs, runs);
   registerEvalTool(pi, widget, runs);
   registerJobsTool(pi, jobs);
+  registerLogTool(pi, runs);
   registerBashHook(pi);
   pi.registerShortcut(TOGGLE_KEY, {
     description: "Collapse or expand Nix build progress; with several builds, expand each in turn",

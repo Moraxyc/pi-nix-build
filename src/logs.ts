@@ -1,7 +1,16 @@
-import { formatPeer } from "../format.ts";
-import { readBuildLog } from "../runner.ts";
-import type { Job } from "./manager.ts";
-import { boundOutput, buildMatcher, resolveBuild } from "./query.ts";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { formatPeer, splitLines } from "./format.ts";
+import { boundOutput, buildMatcher, listBuilds, matchBuilds } from "./jobs/query.ts";
+import { excerptLog } from "./nix/excerpt.ts";
+import { type Build, logLine } from "./nix/state.ts";
+import { readBuildLog } from "./runner.ts";
+import type { SessionRun } from "./runs.ts";
+
+const NIX_LOG_TIMEOUT_MS = 60_000;
+const NIX_LOG_MAX_BYTES = 256 * 1024 * 1024;
+/** Store paths and installables that `nix log` can look up outside this session's runs. */
+const STORE_LOOKUP = /^\/|[#:]|^\./;
 
 export const DEFAULT_LOG_LIMIT = 100;
 export const MAX_LOG_LIMIT = 2_000;
@@ -56,24 +65,87 @@ export function queryLines(lines: readonly string[], query: Omit<LogQuery, "drv"
   return { summary: `lines ${shownStart}-${shownEnd} of ${total}${more}`, body: cut.content };
 }
 
-/** Reads and queries a derivation's builder log from a background Nix job. */
-export async function jobLog(job: Job, query: LogQuery): Promise<string> {
-  const build = resolveBuild(job.run.live.state, query.drv, job.id);
-  const details = job.run.live.details();
-  const lines = await readBuildLog(details.logFile, build.drv);
-
-  const meta = [build.status, build.phase, build.host && formatPeer(build.host)].filter(Boolean);
-  const lead = `${job.id} · ${build.name} (${meta.join(", ")})`;
-
-  if (lines.length === 0) {
+/**
+ * Reads a builder log from this session's runs, newest first, or else from the store with
+ * `nix log`. Without offset, limit or pattern it returns the error excerpt.
+ */
+export async function sessionLog(
+  runs: readonly SessionRun[],
+  query: LogQuery,
+  cwd: string,
+): Promise<string> {
+  const found = findBuild(runs, query.drv);
+  if (found) {
+    const { run, build } = found;
+    const lines = await readBuildLog(run.logFile, build.drv);
+    const meta = [build.status, build.phase, build.host && formatPeer(build.host)].filter(Boolean);
+    const lead = `${build.name} (${meta.join(", ")}) from ${run.command}`;
+    if (lines.length > 0) return formatLog(lead, lines, query);
     if (build.error) return `${lead} — no builder log lines; Nix error:\n\n${build.error}`;
-    return `${lead} — ${job.result ? "no builder log output." : "no builder log lines yet."}`;
+    return `${lead} — no builder log lines${build.status === "running" ? " yet" : ""}.`;
   }
+  if (query.drv && STORE_LOOKUP.test(query.drv)) {
+    return formatLog(`${query.drv} (nix log)`, await nixLog(query.drv, cwd), query);
+  }
+  const failed = runs.flatMap((run) =>
+    [...run.state.builds.values()].filter((build) => build.status === "failed"),
+  );
+  const known = failed.length > 0 ? `\nFailed in this session:\n${listBuilds(failed)}` : "";
+  throw new Error(
+    query.drv
+      ? `No derivation matching ${JSON.stringify(query.drv)} in this session; pass a store path or installable to look it up with nix log.${known}`
+      : `No failed derivation in this session; pass drv.${known}`,
+  );
+}
 
+/**
+ * Without `drv`: the failed derivation of the newest run that has one. With it: the first run,
+ * newest first, where it names one derivation.
+ */
+function findBuild(
+  runs: readonly SessionRun[],
+  drv: string | undefined,
+): { run: SessionRun; build: Build } | undefined {
+  for (const run of runs) {
+    const matches = drv
+      ? matchBuilds(run.state, drv)
+      : [...run.state.builds.values()].filter((build) => build.status === "failed");
+    if (matches.length === 1) return { run, build: matches[0] };
+    if (matches.length > 1) {
+      const what = drv ? `match ${JSON.stringify(drv)}` : "failed";
+      throw new Error(
+        `Several derivations ${what} in ${run.command}; pass drv:\n${listBuilds(matches)}`,
+      );
+    }
+  }
+  return undefined;
+}
+
+async function nixLog(target: string, cwd: string): Promise<string[]> {
+  try {
+    const { stdout } = await promisify(execFile)("nix", ["log", target], {
+      cwd,
+      timeout: NIX_LOG_TIMEOUT_MS,
+      maxBuffer: NIX_LOG_MAX_BYTES,
+    });
+    return splitLines(stdout.trimEnd()).map(logLine);
+  } catch (error) {
+    const stderr = (error as { stderr?: string }).stderr?.trim();
+    throw new Error(stderr || (error as Error).message);
+  }
+}
+
+function formatLog(lead: string, lines: readonly string[], query: LogQuery): string {
+  if (query.pattern === undefined && query.offset === undefined && query.limit === undefined) {
+    const excerpt = excerptLog(lines);
+    const at =
+      excerpt.anchorLine !== undefined
+        ? `error found at line ${excerpt.anchorLine}`
+        : "no error line found, showing the end";
+    return `${lead} — excerpt of ${excerpt.total} lines, ${at}; pass offset, limit or pattern for more\n\n${excerpt.rows.join("\n")}`;
+  }
   const { summary, body } = queryLines(lines, query);
-  const plainLog = details.builds.find((entry) => entry.drv === build.drv)?.logFile;
-  const header = [`${lead} — ${summary}`, ...(plainLog ? [`Plain-text log: ${plainLog}`] : [])];
-  return body ? `${header.join("\n")}\n\n${body}` : header.join("\n");
+  return body ? `${lead} — ${summary}\n\n${body}` : `${lead} — ${summary}`;
 }
 
 function searchLines(

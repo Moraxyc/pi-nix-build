@@ -26,6 +26,8 @@ English | [简体中文](../zh/development.md)
     ├── detail-view.ts         # Fullscreen detail view
     ├── pointer.ts             # Pointer-leave detection wrapper
     ├── history.ts             # Duration history store and median estimator
+    ├── runs.ts                # Session runs and repeated-failure records
+    ├── logs.ts                # Build log lookup and querying for nix_log
     ├── format.ts              # Duration, byte, peer URI, and single-line formatters
     ├── live.ts                # Shared LiveRun and LiveSink interfaces
     ├── schema.ts              # TypeBox StringEnum helper
@@ -34,7 +36,6 @@ English | [简体中文](../zh/development.md)
     ├── jobs/
     │   ├── manager.ts         # Background job manager and message delivery
     │   ├── query.ts           # Derivation resolution, pattern matching, and byte-bounded output
-    │   ├── logs.ts            # Plain-text build log querying for nix_jobs
     │   ├── drv.ts             # Local .drv context and env inspection for nix_jobs drv
     │   ├── watches.ts         # Watch condition evaluation
     │   └── processes.ts       # Optional pi-processes event-bus integration
@@ -42,6 +43,7 @@ English | [简体中文](../zh/development.md)
     │   ├── diagnostics.ts     # Structured root-cause hints for common Nix errors
     │   ├── drv.ts             # nix derivation show reader and derivation context extractor
     │   ├── events.ts          # @nix internal-json parser
+    │   ├── excerpt.ts         # Error excerpt of a builder log
     │   ├── state.ts           # Build, transfer, and CA-derivation state machine
     │   ├── graph.ts           # Local .drv dependency reader
     │   └── store.ts           # Store-directory path and hash helpers
@@ -54,7 +56,8 @@ English | [简体中文](../zh/development.md)
         ├── eval-command.ts    # nix_eval argument validation and command builder
         ├── legacy-source.ts   # file, expr and attrs shared by nix-build and nix-instantiate
         ├── run-tool.ts        # Shared foreground/background execution and rendering helpers
-        └── jobs.ts            # nix_jobs tool registration and message renderer
+        ├── jobs.ts            # nix_jobs tool registration and message renderer
+        └── log.ts             # nix_log tool registration
 ```
 
 ## Local Development

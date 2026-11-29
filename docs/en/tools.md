@@ -26,7 +26,13 @@ Runs `nix build` or `nix-build` with live progress reporting in the UI.
 
 - **Invocation**: Appends `--log-format internal-json -v` (plus `--json` for `nix build`) and saves raw stderr to `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`.
 - **Success**: Returns elapsed time, built and fetched counts, and output store paths. With `dryRun: true`, returns the planned derivation count, rebuild frontier (bottom-most planned derivations whose `inputDrvs` have no planned dependencies, together with how many downstream derivations each cascades), minimal causal `.drv` diffs (`env`, `inputSrcs`, `inputDrvs`, builder/args/outputs) against earlier matching `.drv` paths seen in the same session, top-level dependency tree (from `.drv` inputs), planned fetch count, and a rough duration estimate from median historical build times.
-- **Failure**: Returns status counts (built, fetched, failed, blocked by failed dependencies, unbuilt; omitted when nothing was built or fetched), fixed-output hash mismatches (`drv`, `specified`, `got`), structured one-line root-cause hints for common Nix errors (such as untracked flake files, sandbox network blocks, pure-eval restrictions, daemon/remote-store connection errors, store/SQLite locks, IFD/experimental feature restrictions, platform/feature mismatches, unfree packages, and disk-full errors), failed derivations with phase, remote host, up to 80 trailing log lines (or Nix's error text if no build log was emitted), and local `.drv` derivation context from `nix derivation show` (system, non-default builder, dependency names, patches, and active phase script or `buildCommand`; also shown in expanded tool results), evaluation or non-derivation errors, clean plain-text log file paths (`<timestamp>-<pid>-<hash>-<name>.log`) saved automatically for each failed derivation that emitted logs, and the raw `@nix` `internal-json` stderr log path.
+- **Failure**: Returns status counts (built, fetched, failed, blocked by failed dependencies, unbuilt; omitted when nothing was built or fetched), fixed-output hash mismatches (`drv`, `specified`, `got`), structured one-line root-cause hints for common Nix errors (such as untracked flake files, sandbox network blocks, pure-eval restrictions, daemon/remote-store connection errors, store/SQLite locks, IFD/experimental feature restrictions, platform/feature mismatches, unfree packages, and disk-full errors), failed derivations with phase, remote host, a log excerpt (or Nix's error text if no build log was emitted), and local `.drv` derivation context from `nix derivation show` (system, non-default builder, dependency names, patches, and active phase script or `buildCommand`; also shown in expanded tool results), and evaluation or non-derivation errors. The first 3 failed derivations are shown in full; the rest are listed by path. See [Failure excerpts](#failure-excerpts).
+
+### Failure Excerpts
+
+- **Excerpt**: The full builder log is scanned for the first error line, such as a compiler `file:line: error:`, `error[E…]`, `CMake Error`, `configure: error:`, a missing `pkg-config` package, a Python traceback, or a failing test. The excerpt shows 3 lines before it, 20 after, and the last 10 lines of the log, with line numbers. Without an error line, it shows the last 30 lines. Runs of identical lines are folded and lines over 300 characters are cut.
+- **Repeated failures**: Failures are remembered per derivation name for the session. When the same `.drv` fails again with the same error, the result says nothing that goes into the build changed and shows only the error line. When the `.drv` changed but the error is the same, it says the change did not fix it. When the same `.drv` fails with a different error, it says the build may be nondeterministic.
+- **Log files**: Each failed derivation's full log is saved as plain text (`<timestamp>-<pid>-<hash>-<name>.log`) next to the raw `@nix` `internal-json` log for the detail view. The model reads more with `nix_log`.
 - **Cancellation**: On `AbortSignal` or pi shutdown, sends `SIGINT` so Nix stops active builds and closes daemon connections, escalating to `SIGKILL` after 5 seconds.
 
 ## `nix_check`
@@ -51,7 +57,7 @@ Runs `nix flake check` with live progress reporting, dependency tree, failure di
 
 - **Invocation**: Runs `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path>] [extraArgs...]` with `--log-format internal-json -v` and saves raw stderr to `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`.
 - **Success**: Returns elapsed time plus built and fetched counts (and output store paths if `--print-out-paths` is passed in `extraArgs`).
-- **Failure**: Returns status counts, fixed-output hash mismatches, structured root-cause hints for common Nix errors, failed derivations with trailing log lines, local `.drv` derivation context, and clean plain-text log file paths, any evaluation errors (including alongside failed checks under `--keep-going`), and the raw `@nix` log path.
+- **Failure**: Returns status counts, fixed-output hash mismatches, structured root-cause hints for common Nix errors, failed derivations with [log excerpts](#failure-excerpts) and repeat notes, local `.drv` derivation context, and any evaluation errors (including alongside failed checks under `--keep-going`).
 - **Cancellation**: Same as `nix_build`.
 
 ## `nix_eval`
@@ -76,25 +82,47 @@ Evaluates a Nix value with `nix eval` or `nix-instantiate --eval` and returns it
 
 - **Invocation**: Runs `nix eval <installable> [--json | --raw] [--apply <fn>]` or `nix-instantiate --eval --strict --read-write-mode [--json]`. `--strict` evaluates nested values in full; without it they print as `<CODE>` or fail to convert to JSON. `--read-write-mode` lets import from derivation (IFD) write its `.drv` files; the read-only store that `--eval` opens rejects them. Logging flags and the stderr log file are the same as for `nix_build`.
 - **Success**: Returns the value as Nix printed it. A value over 50 KB or 2000 lines is cut, and the full value is saved next to the log as `<timestamp>-<pid>.out`. A multi-line value keeps its first lines up to that limit; a value on one line, such as JSON, keeps only its first 2000 characters.
-- **Failure**: Returns the same summary as `nix_build`: Nix's error with its trace, failed IFD builds with their logs, and the full log path.
+- **Failure**: Returns the same summary as `nix_build`: Nix's error with its trace and failed IFD builds with their log excerpts.
 - **Progress**: The tool row shows the number of evaluated files. The progress widget appears only once evaluation fetches a source or builds or downloads a store path.
 - **Cancellation**: Same as `nix_build`. There is no background mode; run long IFD builds with `nix_build`.
 
+## `nix_log`
+
+Reads one derivation's build log.
+
+### Parameters
+
+| Parameter    | Type       | Description                                                                                                                                    |
+| ------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drv`        | `string?`  | Drv path, name, or unique substring from this session; or a store path or installable for `nix log`. Defaults to the latest failed derivation. |
+| `pattern`    | `string?`  | Returns only matching lines. Literal unless `regex` is set.                                                                                    |
+| `regex`      | `boolean?` | `pattern` is a regular expression.                                                                                                             |
+| `ignoreCase` | `boolean?` | Case-insensitive `pattern`.                                                                                                                    |
+| `context`    | `integer?` | Lines around each match (`0`–`20`, default `0`).                                                                                               |
+| `offset`     | `integer?` | 1-based start line.                                                                                                                            |
+| `limit`      | `integer?` | Maximum lines or matches (`1`–`2000`, default `100`). Without `offset`, counts from the end.                                                   |
+
+### Behavior and Output
+
+- **Sources**: Searches the last 30 runs of `nix_build`, `nix_check`, and `nix_eval` in this session, foreground and background, newest first, while they run or after they end. If none matches and `drv` is a store path or installable, runs `nix log`.
+- **Default**: Without `pattern`, `offset`, or `limit`, returns the same [excerpt](#failure-excerpts) as a failed build result.
+- **Line numbers**: Excerpts, line ranges, and matches share one numbering, so an excerpt line can be read again with `offset`.
+- **Bounds**: Output is limited to 50 KB. A cut result reports the `offset` to continue from.
+
 ## `nix_jobs`
 
-Inspects and controls background `nix_build` and `nix_check` runs.
+Inspects and controls background `nix_build` and `nix_check` runs. Build logs are read with `nix_log`.
 
 ### Actions
 
-| Action   | Parameters                                                                                                                            | Behavior                                                                                                                                                                                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `list`   | —                                                                                                                                     | Lists all session jobs with ID, state, elapsed time, command, and progress summary.                                                                                                                                                                          |
-| `status` | `job`                                                                                                                                 | Returns elapsed time, progress summary, active derivations (elapsed time, phase, host), failed derivations, active watches, exit notification levels, and raw log path.                                                                                      |
-| `log`    | `job`, optional `drv`, `pattern`, `regex`, `ignoreCase`, `context` (`0`–`20`), `offset` (`>= 1`), `limit` (`1`–`2000`, default `100`) | Reads or searches one derivation's clean plain-text build log (while the job is running or after it ends). `drv` accepts a full store path, derivation name, or unique substring, and may be omitted when only one derivation exists, failed, or is running. |
-| `drv`    | `job`, optional `drv`, `pattern`, `regex`, `ignoreCase`                                                                               | Reads one derivation via `nix derivation show` and returns its system, builder, outputs, inputs, and non-empty `env` / `structuredAttrs` entries (active phase first). When `pattern` is set, searches all `env` and `structuredAttrs` entries instead.      |
-| `wait`   | `job`, optional `timeoutSeconds` (default `300`)                                                                                      | Blocks until the job completes or times out. When a job ends during `wait`, the result returns directly to the caller without starting a separate turn.                                                                                                      |
-| `update` | `job`, optional `watches`, optional `notify`                                                                                          | Modifies watches (`mode`: `"append" \| "replace" \| "remove" \| "clear"`, `items`, `indexes`) or exit notification levels (`onSuccess`, `onFailure`) on a running job.                                                                                       |
-| `stop`   | `job`                                                                                                                                 | Interrupts the build and waits up to 15 seconds for termination.                                                                                                                                                                                             |
+| Action   | Parameters                                              | Behavior                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`   | —                                                       | Lists all session jobs with ID, state, elapsed time, command, and progress summary.                                                                                                                                                                     |
+| `status` | `job`                                                   | Returns elapsed time, progress summary, active derivations (elapsed time, phase, host), failed derivations, active watches, and exit notification levels.                                                                                               |
+| `drv`    | `job`, optional `drv`, `pattern`, `regex`, `ignoreCase` | Reads one derivation via `nix derivation show` and returns its system, builder, outputs, inputs, and non-empty `env` / `structuredAttrs` entries (active phase first). When `pattern` is set, searches all `env` and `structuredAttrs` entries instead. |
+| `wait`   | `job`, optional `timeoutSeconds` (default `300`)        | Blocks until the job completes or times out. When a job ends during `wait`, the result returns directly to the caller without starting a separate turn.                                                                                                 |
+| `update` | `job`, optional `watches`, optional `notify`            | Modifies watches (`mode`: `"append" \| "replace" \| "remove" \| "clear"`, `items`, `indexes`) or exit notification levels (`onSuccess`, `onFailure`) on a running job.                                                                                  |
+| `stop`   | `job`                                                   | Interrupts the build and waits up to 15 seconds for termination.                                                                                                                                                                                        |
 
 ### Watches
 
@@ -135,6 +163,7 @@ A `tool_call` hook inspects `bash` and `process` (`action: "start"`) invocations
 
 - When `nix_build` is enabled, matches `nix build` or `nix-build` in **command position** (at the start of the command or after `;`, `&&`, `||`, `|`, `(`, `$(`, or a newline), optionally preceded by environment assignments (`FOO=bar`) or wrappers (`sudo`, `time`, `nice`, `command`, `env`).
 - When `nix_check` is enabled, matches `nix flake check` in command position under the same rules.
+- When `nix_log` is enabled, matches `nix log` and `nix-store -l` / `--read-log` in command position under the same rules.
 - Ignores occurrences inside arguments (e.g. `git commit -m "run nix flake check"` or `echo nix-build`).
-- Blocks matched calls and directs the model to use `nix_build` or `nix_check` (with `background: true` when intercepted from `process start`).
+- Blocks matched calls and directs the model to use `nix_build`, `nix_check`, or `nix_log` (with `background: true` when intercepted from `process start`).
 - Does not intercept `nix eval` or `nix-instantiate --eval`: their output is often piped into other commands such as `jq`.

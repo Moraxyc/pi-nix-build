@@ -4,7 +4,6 @@ import { Type } from "typebox";
 import { TOOL_NAMES } from "../command.ts";
 import { ICONS } from "../icons.ts";
 import { jobDrv } from "../jobs/drv.ts";
-import { DEFAULT_LOG_LIMIT, jobLog, MAX_CONTEXT_LINES, MAX_LOG_LIMIT } from "../jobs/logs.ts";
 import {
   JOB_MESSAGE,
   type JobManager,
@@ -21,43 +20,21 @@ const DEFAULT_WAIT_SECONDS = 300;
 const STOP_WAIT_MS = 15_000;
 
 const parameters = Type.Object({
-  action: StringEnum(["list", "status", "log", "drv", "wait", "update", "stop"] as const, {
+  action: StringEnum(["list", "status", "drv", "wait", "update", "stop"] as const, {
     description:
-      "list | status | log (build log) | drv (.drv context/env) | wait | update (watches/notify) | stop.",
+      "list | status | drv (.drv context/env) | wait | update (watches/notify) | stop. Build logs: nix_log.",
   }),
   job: Type.Optional(Type.String({ description: 'Job id, e.g. "nix-1" (required except list).' })),
   drv: Type.Optional(
     Type.String({
-      description: "log/drv: drv path, name, or unique substring (optional if unambiguous).",
+      description: "drv: drv path, name, or unique substring (optional if unambiguous).",
     }),
   ),
   pattern: Type.Optional(
-    Type.String({
-      description: "log/drv: filter log lines or env attrs (literal unless regex).",
-    }),
+    Type.String({ description: "drv: filter env attrs (literal unless regex)." }),
   ),
-  regex: Type.Optional(Type.Boolean({ description: "log/drv: regex pattern." })),
-  ignoreCase: Type.Optional(Type.Boolean({ description: "log/drv: case-insensitive." })),
-  context: Type.Optional(
-    Type.Integer({
-      minimum: 0,
-      maximum: MAX_CONTEXT_LINES,
-      description: "log: context lines around matches (default 0).",
-    }),
-  ),
-  offset: Type.Optional(
-    Type.Integer({
-      minimum: 1,
-      description: "log: 1-based start line (omit for tail).",
-    }),
-  ),
-  limit: Type.Optional(
-    Type.Integer({
-      minimum: 1,
-      maximum: MAX_LOG_LIMIT,
-      description: `log: max lines/matches (default ${DEFAULT_LOG_LIMIT}).`,
-    }),
-  ),
+  regex: Type.Optional(Type.Boolean({ description: "drv: regex pattern." })),
+  ignoreCase: Type.Optional(Type.Boolean({ description: "drv: case-insensitive." })),
   timeoutSeconds: Type.Optional(
     Type.Number({
       exclusiveMinimum: 0,
@@ -88,8 +65,8 @@ export function registerJobsTool(pi: ExtensionAPI, jobs: JobManager): void {
     name: TOOL_NAMES.jobs,
     label: "Nix Jobs",
     description:
-      "Inspect and control background nix_build/nix_check jobs. Use status occasionally, log to read/search build logs, drv to inspect local .drv context or search env, and wait only when blocked on the result.",
-    promptSnippet: "Manage background Nix jobs (status, logs, .drv context, watches, wait, stop)",
+      "Inspect and control background nix_build/nix_check jobs. Use status occasionally, drv to inspect local .drv context or search env, and wait only when blocked on the result.",
+    promptSnippet: "Manage background Nix jobs (status, .drv context, watches, wait, stop)",
     parameters,
 
     async execute(_toolCallId, params, signal) {
@@ -110,18 +87,6 @@ export function registerJobsTool(pi: ExtensionAPI, jobs: JobManager): void {
       switch (params.action) {
         case "status":
           return text(jobStatus(job, now), job.result?.isError);
-        case "log":
-          return text(
-            await jobLog(job, {
-              drv: params.drv,
-              pattern: params.pattern,
-              regex: params.regex,
-              ignoreCase: params.ignoreCase,
-              context: params.context,
-              offset: params.offset,
-              limit: params.limit,
-            }),
-          );
         case "drv":
           return text(
             await jobDrv(job, {

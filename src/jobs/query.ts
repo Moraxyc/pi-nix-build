@@ -16,29 +16,27 @@ export function resolveBuild(state: BuildState, drv: string | undefined, jobId?:
     throw new Error(`${prefix}multiple derivations; specify drv:\n${listBuilds(builds)}`);
   }
 
-  const exact = state.builds.get(drv);
-  if (exact) return exact;
-
-  const byName = builds.filter((build) => build.name === drv);
-  if (byName.length === 1) return byName[0];
-  if (byName.length > 1) {
-    throw new Error(
-      `${prefix}multiple derivations named ${JSON.stringify(drv)}:\n${listBuilds(byName)}`,
-    );
-  }
-
-  const needle = drv.toLowerCase();
-  const matches = builds.filter((build) => build.drv.toLowerCase().includes(needle));
+  const matches = matchBuilds(state, drv);
   if (matches.length === 1) return matches[0];
   if (matches.length > 1) {
     throw new Error(
       `${prefix}multiple derivations match ${JSON.stringify(drv)}:\n${listBuilds(matches)}`,
     );
   }
-
   throw new Error(
     `${prefix}no derivation matching ${JSON.stringify(drv)}. Available:\n${listBuilds(builds)}`,
   );
+}
+
+/** Builds in `state` that `drv` names: by full path, else exact name, else path substring. */
+export function matchBuilds(state: BuildState, drv: string): Build[] {
+  const exact = state.builds.get(drv);
+  if (exact) return [exact];
+  const builds = [...state.builds.values()];
+  const byName = builds.filter((build) => build.name === drv);
+  if (byName.length > 0) return byName;
+  const needle = drv.toLowerCase();
+  return builds.filter((build) => build.drv.toLowerCase().includes(needle));
 }
 
 export function boundOutput(lines: readonly string[], side: "head" | "tail") {
@@ -64,6 +62,6 @@ export function buildMatcher(pattern: string, regex?: boolean, ignoreCase?: bool
   };
 }
 
-function listBuilds(builds: readonly Build[]): string {
+export function listBuilds(builds: readonly Build[]): string {
   return builds.map((build) => `  ${build.name} (${build.status}) ${build.drv}`).join("\n");
 }

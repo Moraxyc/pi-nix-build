@@ -26,6 +26,8 @@
     ├── detail-view.ts         # 全屏详情视图
     ├── pointer.ts             # 指针移出检测包装器
     ├── history.ts             # 耗时历史存储与中位数预估
+    ├── runs.ts                # 会话运行记录与重复失败记录
+    ├── logs.ts                # nix_log 日志查找与检索
     ├── format.ts              # 时长、字节、主机 URI 与单行文本格式化
     ├── live.ts                # 共享 LiveRun 与 LiveSink 接口
     ├── schema.ts              # TypeBox StringEnum 辅助函数
@@ -34,7 +36,6 @@
     ├── jobs/
     │   ├── manager.ts         # 后台任务管理与消息投递
     │   ├── query.ts           # 推导解析、模式匹配与字节截断辅助
-    │   ├── logs.ts            # nix_jobs 纯文本日志检索
     │   ├── drv.ts             # nix_jobs drv 本地 .drv 上下文与环境检索
     │   ├── watches.ts         # 监听条件判定
     │   └── processes.ts       # 可选的 pi-processes 事件总线集成
@@ -42,6 +43,7 @@
     │   ├── diagnostics.ts     # 高频 Nix 错误的结构化根因提示分类器
     │   ├── drv.ts             # nix derivation show 读取器与失败推导上下文提取器
     │   ├── events.ts          # @nix internal-json 解析器
+    │   ├── excerpt.ts         # 构建日志报错摘录
     │   ├── state.ts           # 构建、传输与 CA 推导状态机
     │   ├── graph.ts           # 本地 .drv 依赖读取器
     │   └── store.ts           # Store 路径与哈希辅助函数
@@ -54,7 +56,8 @@
         ├── eval-command.ts    # nix_eval 参数校验与命令构造
         ├── legacy-source.ts   # nix-build 与 nix-instantiate 共用的 file、expr、attrs 参数
         ├── run-tool.ts        # 前台/后台执行与渲染共享辅助逻辑
-        └── jobs.ts            # nix_jobs 工具注册与消息渲染
+        ├── jobs.ts            # nix_jobs 工具注册与消息渲染
+        └── log.ts             # nix_log 工具注册
 ```
 
 ## 本地开发

@@ -7,6 +7,7 @@ export const TOOL_NAMES = {
   check: "nix_check",
   eval: "nix_eval",
   jobs: "nix_jobs",
+  log: "nix_log",
 } as const;
 
 export const BACKGROUND_PARAM = "background";
