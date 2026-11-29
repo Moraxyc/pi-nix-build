@@ -4,6 +4,7 @@ import { TOOL_NAMES } from "../command.ts";
 import type { JobManager } from "../jobs/manager.ts";
 import type { LiveSink } from "../live.ts";
 import type { SessionDrvTracker } from "../nix/drv-session.ts";
+import type { SessionRuns } from "../runs.ts";
 import { buildCommand, buildParameters } from "./build-command.ts";
 import {
   backgroundParameters,
@@ -22,12 +23,13 @@ export function registerBuildTool(
   progress: LiveSink,
   jobs: JobManager,
   sessionDrvs?: SessionDrvTracker,
+  runs?: SessionRuns,
 ): void {
   pi.registerTool({
     name: TOOL_NAMES.build,
     label: "Nix Build",
     description:
-      "Build with `nix build` (installables) or `nix-build` (file/expr/attrs) with live progress. Returns outputs, dry-run plan with rebuild frontier & session .drv diff (dryRun: true), or failure diagnostics (logs, .drv context, hash mismatches, hints). Supports background: true (see nix_jobs).",
+      "Build with `nix build` (installables) or `nix-build` (file/expr/attrs) with live progress. Returns outputs, dry-run plan with rebuild frontier & session .drv diff (dryRun: true), or failure diagnostics (error log excerpts, .drv context, hash mismatches, hints; nix_log reads more). Supports background: true (see nix_jobs).",
     promptSnippet: "Build Nix targets with live progress; returns outputs or failure diagnostics",
     promptGuidelines: [
       "Use nix_build instead of `nix build`/`nix-build` in bash or process.",
@@ -47,6 +49,7 @@ export function registerBuildTool(
         progress,
         jobs,
         sessionDrvs,
+        runs,
       );
     },
 

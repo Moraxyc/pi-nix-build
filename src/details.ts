@@ -1,9 +1,11 @@
 import { diagnoseErrors, type ErrorHint } from "./nix/diagnostics.ts";
 import type { DrvContext } from "./nix/drv.ts";
+import type { LogExcerpt } from "./nix/excerpt.ts";
 import type { RebuildFrontier } from "./nix/frontier.ts";
 import type { BuildState, HashMismatch, Status, TransferKind } from "./nix/state.ts";
 import { storeName } from "./nix/store.ts";
 import { type BuildProfile, computeProfile } from "./profile.ts";
+import type { FailureRepeat } from "./runs.ts";
 import { dependencyForest, type TreeNode } from "./tree.ts";
 
 // Tool result details: plain JSON, persisted in the session and read by the renderer.
@@ -28,6 +30,10 @@ export interface BuildView {
   log?: string[];
   /** Plain-text full build log saved to disk when this derivation failed. */
   logFile?: string;
+  /** The error part of the full build log when this derivation failed. */
+  excerpt?: LogExcerpt;
+  /** Set when this derivation already failed earlier in the session. */
+  repeat?: FailureRepeat;
   /** Compact derivation context parsed from the local `.drv` when this derivation failed. */
   drvContext?: DrvContext;
 }
@@ -94,6 +100,13 @@ export interface DryRunEstimate {
   planned: number;
 }
 
+/** What the end of a run found out about a failed derivation. */
+export interface FailedLog {
+  file?: string;
+  excerpt?: LogExcerpt;
+  repeat?: FailureRepeat;
+}
+
 export function isMismatchedBuild(
   build: Pick<BuildView, "drv" | "name">,
   mismatches: readonly HashMismatch[],
@@ -150,7 +163,7 @@ export function snapshot(
   }: {
     inputsOf?: (drv: string) => readonly string[] | undefined;
     estimate?: (name: string, host: string | undefined) => number | undefined;
-    failedLogs?: ReadonlyMap<string, string>;
+    failedLogs?: ReadonlyMap<string, FailedLog>;
     failedDrvContexts?: ReadonlyMap<string, DrvContext>;
     frontier?: RebuildFrontier;
     plainStderr?: readonly string[];
@@ -190,8 +203,10 @@ export function snapshot(
     const tail = build.status === "failed" ? log : log.slice(-RUNNING_LOG_LINES);
     const view: BuildView = keepLog ? { ...rest, log: tail } : rest;
     if (build.status === "failed" && error) view.error = error;
-    const logFile = build.status === "failed" ? failedLogs?.get(build.drv) : undefined;
-    if (logFile) view.logFile = logFile;
+    const failedLog = build.status === "failed" ? failedLogs?.get(build.drv) : undefined;
+    if (failedLog?.file) view.logFile = failedLog.file;
+    if (failedLog?.excerpt) view.excerpt = failedLog.excerpt;
+    if (failedLog?.repeat) view.repeat = failedLog.repeat;
     const drvContext =
       build.status === "failed" && !state.hasMismatch(build)
         ? failedDrvContexts?.get(build.drv)

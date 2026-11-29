@@ -2,6 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerBashHook } from "./hooks/bash.ts";
 import { JobManager } from "./jobs/manager.ts";
 import { SessionDrvTracker } from "./nix/drv-session.ts";
+import { SessionRuns } from "./runs.ts";
 import { registerBuildTool } from "./tools/build.ts";
 import { registerCheckTool } from "./tools/check.ts";
 import { registerEvalTool } from "./tools/eval.ts";
@@ -11,10 +12,11 @@ import { DETAILS_KEY, ProgressWidget, TOGGLE_KEY } from "./widget.ts";
 export default function (pi: ExtensionAPI) {
   const widget = new ProgressWidget();
   const sessionDrvs = new SessionDrvTracker();
-  const jobs = new JobManager(pi, widget, sessionDrvs);
-  registerBuildTool(pi, widget, jobs, sessionDrvs);
-  registerCheckTool(pi, widget, jobs, sessionDrvs);
-  registerEvalTool(pi, widget);
+  const runs = new SessionRuns();
+  const jobs = new JobManager(pi, widget, sessionDrvs, runs);
+  registerBuildTool(pi, widget, jobs, sessionDrvs, runs);
+  registerCheckTool(pi, widget, jobs, sessionDrvs, runs);
+  registerEvalTool(pi, widget, runs);
   registerJobsTool(pi, jobs);
   registerBashHook(pi);
   pi.registerShortcut(TOGGLE_KEY, {
@@ -33,5 +35,6 @@ export default function (pi: ExtensionAPI) {
     jobs.stopAll();
     widget.clear();
     sessionDrvs.clear();
+    runs.clear();
   });
 }

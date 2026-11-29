@@ -15,6 +15,7 @@ import { exitNotifySchema, watchListSchema } from "../jobs/watches.ts";
 import type { LiveSink } from "../live.ts";
 import type { SessionDrvTracker } from "../nix/drv-session.ts";
 import { renderBuild } from "../render.ts";
+import type { SessionRuns } from "../runs.ts";
 
 export const backgroundParameters = {
   [BACKGROUND_PARAM]: Type.Optional(
@@ -45,6 +46,7 @@ export async function executeNixCommand(
   progress: LiveSink,
   jobs: JobManager,
   sessionDrvs?: SessionDrvTracker,
+  runs?: SessionRuns,
 ): Promise<AgentToolResult<BuildDetails | undefined> & { isError?: boolean }> {
   if (params.notify && !params.background) {
     throw new Error("notify applies to background runs; pass background: true.");
@@ -69,6 +71,7 @@ export async function executeNixCommand(
     cwd: ctx.cwd,
     signal,
     sessionDrvs,
+    runs,
     onTick: (details) => {
       if (ctx.hasUI) progress.update(ctx.ui, toolCallId, run.live);
       onUpdate?.({ content: [{ type: "text", text: progressText(details) }], details });

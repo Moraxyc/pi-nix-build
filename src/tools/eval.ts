@@ -14,6 +14,7 @@ import { ICONS } from "../icons.ts";
 import type { LiveSink } from "../live.ts";
 import { finishedLine, Lines, renderBuild } from "../render.ts";
 import { runArtifactPath } from "../runner.ts";
+import type { SessionRuns } from "../runs.ts";
 import { evalCommand, evalParameters } from "./eval-command.ts";
 import { renderCommandCall } from "./run-tool.ts";
 
@@ -24,7 +25,7 @@ const COLLAPSED_VALUE_LINES = 5;
  */
 const ONE_LINE_PREVIEW_CHARS = 2_000;
 
-export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink): void {
+export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: SessionRuns): void {
   pi.registerTool({
     name: TOOL_NAMES.eval,
     label: "Nix Eval",
@@ -42,6 +43,7 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink): void {
       let showWidget = false;
       const run = await startCommand(evalCommand(params), {
         cwd: ctx.cwd,
+        runs,
         signal,
         onTick: (details) => {
           showWidget ||= details.fetches.length > 0 || hasWork(details);

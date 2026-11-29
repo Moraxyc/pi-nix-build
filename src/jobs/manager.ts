@@ -10,6 +10,7 @@ import { formatDuration, formatPeer } from "../format.ts";
 import type { LiveSink } from "../live.ts";
 import type { SessionDrvTracker } from "../nix/drv-session.ts";
 import type { Build, Status } from "../nix/state.ts";
+import type { SessionRuns } from "../runs.ts";
 import { AdoptedProcess } from "./processes.ts";
 import {
   type Attention,
@@ -72,13 +73,20 @@ export class JobManager {
   private readonly pi: ExtensionAPI;
   private readonly progress: LiveSink;
   private readonly sessionDrvs?: SessionDrvTracker;
+  private readonly runs?: SessionRuns;
   private readonly jobs = new Map<string, Job>();
   private nextId = 1;
 
-  constructor(pi: ExtensionAPI, progress: LiveSink, sessionDrvs?: SessionDrvTracker) {
+  constructor(
+    pi: ExtensionAPI,
+    progress: LiveSink,
+    sessionDrvs?: SessionDrvTracker,
+    runs?: SessionRuns,
+  ) {
     this.pi = pi;
     this.progress = progress;
     this.sessionDrvs = sessionDrvs;
+    this.runs = runs;
   }
 
   async start(command: BuildCommand, notify: JobNotify, ctx: ExtensionContext): Promise<Job> {
@@ -105,6 +113,7 @@ export class JobManager {
       signal: controller.signal,
       detached: true,
       sessionDrvs: this.sessionDrvs,
+      runs: this.runs,
       onLog: (build, line) => {
         watches.log(build, line);
         logTransitions([build]);

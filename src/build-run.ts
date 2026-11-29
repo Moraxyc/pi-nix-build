@@ -4,6 +4,7 @@ import {
   type BuildDetails,
   type BuildView,
   dryRunEstimate,
+  type FailedLog,
   isMismatchedBuild,
   type RunStatus,
   snapshot,
@@ -16,6 +17,7 @@ import type { LiveRun } from "./live.ts";
 import { diagnoseErrors, formatHintLine } from "./nix/diagnostics.ts";
 import { type DrvContext, formatDrvContextText, readDrvContexts } from "./nix/drv.ts";
 import type { SessionDrvTracker } from "./nix/drv-session.ts";
+import { errorSignature, excerptLog } from "./nix/excerpt.ts";
 import {
   computeRebuildFrontier,
   hasNotableFrontier,
@@ -26,7 +28,11 @@ import { type Build, type BuildState, extraErrors } from "./nix/state.ts";
 import { formatProfileText } from "./profile.ts";
 import { formatFrontierText } from "./render.ts";
 import { buildLogPath, readBuildLogs, runNix, writePlainLog } from "./runner.ts";
+import type { SessionRuns } from "./runs.ts";
 import { pruneForest } from "./tree.ts";
+
+/** Failed derivations whose logs a summary shows; the rest are only named. */
+const MAX_SHOWN_FAILURES = 3;
 
 /** Snapshots are throttled; timers on screen need one per second. */
 const UPDATE_INTERVAL_MS = 200;
@@ -60,6 +66,8 @@ export interface RunOptions {
   detached?: boolean;
   /** Session-scoped `.drv` baseline tracker used for causal dry-run diffs. */
   sessionDrvs?: SessionDrvTracker;
+  /** Session runs, so nix_log can read this run's logs and repeated failures are recognized. */
+  runs?: SessionRuns;
   /** Called with every builder log line as it arrives. */
   onLog?: (build: Build, line: string) => void;
   /** Called with each new snapshot while the build runs. */
@@ -91,7 +99,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
   const current = (
     status: RunStatus,
     extra: Partial<BuildDetails> = {},
-    failedLogs?: ReadonlyMap<string, string>,
+    failedLogs?: ReadonlyMap<string, FailedLog>,
     failedDrvContexts?: ReadonlyMap<string, DrvContext>,
     frontier?: RebuildFrontier,
     plainStderr?: readonly string[],
@@ -116,6 +124,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
       },
     );
 
+  options.runs?.add({ command: displayCommand(command), logFile: run.logFile, state: run.state });
   let latest = current("running");
   const live: LiveRun = {
     command: displayCommand(command),
@@ -199,7 +208,9 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
       const [failedLogs, failedDrvContexts] =
         status === "failed"
           ? await Promise.all([
-              saveFailedLogs(run.state, run.logFile).catch(() => undefined),
+              readFailedLogs(run.state, run.logFile, options.runs, finishedAt).catch(
+                () => undefined,
+              ),
               loadFailedDrvContexts(run.state).catch(() => undefined),
             ])
           : [undefined, undefined];
@@ -247,24 +258,36 @@ export function progressText(details: BuildDetails): string {
 }
 
 /**
- * Extracts each failed derivation's full builder log from the raw `@nix` log into a clean
- * plain-text file beside it so agents can read or grep earlier errors without parsing JSON records.
+ * Reads each failed derivation's full builder log from the raw `@nix` log: saves it as a plain-text
+ * file beside it for the user, cuts the excerpt the model gets, and records the failure in the
+ * session to tell whether it repeats an earlier one.
  */
-export async function saveFailedLogs(
+async function readFailedLogs(
   state: BuildState,
   logFile: string,
-): Promise<Map<string, string>> {
-  const drvs = [...state.builds.values()]
-    .filter((build) => build.status === "failed")
-    .map((build) => build.drv);
-  const saved = new Map<string, string>();
-  for (const [drv, lines] of await readBuildLogs(logFile, drvs)) {
-    if (lines.length === 0) continue;
-    const file = buildLogPath(logFile, drv);
-    await writePlainLog(file, lines);
-    saved.set(drv, file);
+  runs: SessionRuns | undefined,
+  at: number,
+): Promise<Map<string, FailedLog>> {
+  const failed = [...state.builds.values()].filter((build) => build.status === "failed");
+  const logs = await readBuildLogs(
+    logFile,
+    failed.map((build) => build.drv),
+  );
+  const result = new Map<string, FailedLog>();
+  for (const build of failed) {
+    const lines = logs.get(build.drv) ?? [];
+    const entry: FailedLog = {};
+    if (lines.length > 0) {
+      entry.file = buildLogPath(logFile, build.drv);
+      await writePlainLog(entry.file, lines);
+      entry.excerpt = excerptLog(lines);
+    }
+    const signature =
+      entry.excerpt?.signature ?? (build.error ? errorSignature(build.error) : undefined);
+    entry.repeat = runs?.recordFailure(build.name, build.drv, signature, at);
+    result.set(build.drv, entry);
   }
-  return saved;
+  return result;
 }
 
 /**
@@ -314,19 +337,16 @@ export function summarize(details: BuildDetails, plainStderr: string[]): string 
     );
   }
   const failed = details.builds.filter((build) => build.status === "failed");
-  for (const build of failed) {
-    const mismatched = isMismatchedBuild(build, details.hashMismatches);
-    const where = [
-      build.phase && `in ${build.phase}`,
-      build.host && `on ${formatPeer(build.host)}`,
-    ];
-    lines.push("", `Failed: ${build.drv} ${where.filter(Boolean).join(" ")}`.trimEnd());
-    if (build.log?.length) lines.push(`Last ${build.log.length} log lines:`, ...build.log);
-    else if (build.error && !mismatched) lines.push(build.error);
-    if (build.drvContext && !mismatched) {
-      lines.push(...formatDrvContextText(build.drvContext));
-    }
-    if (build.logFile) lines.push(`Full build log: ${build.logFile}`);
+  const finishedAt = details.finishedAt ?? details.startedAt;
+  for (const build of failed.slice(0, MAX_SHOWN_FAILURES)) {
+    lines.push("", ...failureLines(build, details.hashMismatches, finishedAt));
+  }
+  if (failed.length > MAX_SHOWN_FAILURES) {
+    const rest = failed.slice(MAX_SHOWN_FAILURES).map((build) => build.drv);
+    lines.push("", `Also failed (read with nix_log): ${rest.join(", ")}`);
+  }
+  if (failed.some((build) => build.excerpt)) {
+    lines.push("", "nix_log reads more of a failed log: pass drv with offset or pattern.");
   }
   const hasBuildFailures = failed.length > 0 || details.hashMismatches.length > 0;
   const otherErrors = extraErrors(details.errors, hasBuildFailures);
@@ -347,8 +367,55 @@ export function summarize(details: BuildDetails, plainStderr: string[]): string 
     lines.push("", "Hints:", ...hints.map((item) => `- ${formatHintLine(item)}`));
   }
   if (details.profile) lines.push("", ...formatProfileText(details.profile));
-  lines.push("", `Raw Nix log (internal-json): ${details.logFile}`);
   return truncateTail(lines.join("\n"), { maxBytes: DEFAULT_MAX_BYTES }).content;
+}
+
+/** One failed derivation for the model; a failure it has seen before shrinks to what changed. */
+function failureLines(
+  build: BuildView,
+  mismatches: BuildDetails["hashMismatches"],
+  finishedAt: number,
+): string[] {
+  const mismatched = isMismatchedBuild(build, mismatches);
+  const where = [build.phase && `in ${build.phase}`, build.host && `on ${formatPeer(build.host)}`];
+  const lines = [`Failed: ${build.drv} ${where.filter(Boolean).join(" ")}`.trimEnd()];
+  const { repeat, excerpt } = build;
+  if (repeat) {
+    const when = `${formatDuration(finishedAt - repeat.previousAt)} ago`;
+    const attempt = `failure ${repeat.attempt} of ${build.name} in this session`;
+    if (repeat.sameDrv && repeat.sameError) {
+      lines.push(
+        `Repeat (${attempt}): same .drv and same error as ${when}. Nothing that goes into this build changed, so edits since then did not reach it.`,
+      );
+    } else if (repeat.sameDrv) {
+      lines.push(
+        `Repeat (${attempt}): same .drv as ${when} but a different error, so the build may be nondeterministic or depend on the machine.`,
+      );
+    } else if (repeat.sameError) {
+      lines.push(
+        `Repeat (${attempt}): the .drv changed since ${when}, but the error is the same, so the change did not fix it.`,
+      );
+    }
+  }
+  if (repeat?.sameError && excerpt?.anchorLine !== undefined) {
+    lines.push(`Error (line ${excerpt.anchorLine} of ${excerpt.total}): ${excerpt.signature}`);
+    return lines;
+  }
+  if (excerpt) {
+    const at =
+      excerpt.anchorLine !== undefined
+        ? `error found at line ${excerpt.anchorLine}`
+        : "no error line found, showing the end";
+    lines.push(`Log excerpt (${excerpt.total} lines, ${at}):`, ...excerpt.rows);
+  } else if (build.log?.length) {
+    lines.push(`Last ${build.log.length} log lines:`, ...build.log);
+  } else if (build.error && !mismatched) {
+    lines.push(build.error);
+  }
+  if (build.drvContext && !mismatched && !repeat?.sameDrv) {
+    lines.push(...formatDrvContextText(build.drvContext));
+  }
+  return lines;
 }
 
 function summarizeDryRun(details: BuildDetails): string {
