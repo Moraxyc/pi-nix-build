@@ -36,6 +36,15 @@ const ANCHOR_TIERS: readonly (readonly RegExp[])[] = [
   [/\berror\b[:[]/i, /\bfatal\b:/i, /\bFAILED\b|^FAIL\b/, /No such file or directory/],
 ];
 
+/** Each tier as one alternation per flag set: a single pass over a long log instead of one per pattern. */
+const COMPILED_TIERS = ANCHOR_TIERS.map((tier) => {
+  const byFlags = Map.groupBy(tier, (pattern) => pattern.flags);
+  return [...byFlags].map(
+    ([flags, patterns]) =>
+      new RegExp(patterns.map((pattern) => `(?:${pattern.source})`).join("|"), flags),
+  );
+});
+
 export interface LogExcerpt {
   /** Lines in the whole builder log. */
   total: number;
@@ -52,8 +61,11 @@ interface Range {
   to: number;
 }
 
-/** The part of a builder log most likely to name the error, within a fixed line budget. */
-export function excerptLog(log: readonly string[]): LogExcerpt {
+/**
+ * The part of a builder log most likely to name the error, within a fixed line budget. `skipped`
+ * counts lines before `log` that are no longer at hand, as for a tail, so numbers match the full log.
+ */
+export function excerptLog(log: readonly string[], skipped = 0): LogExcerpt {
   const total = log.length;
   const anchor = findAnchor(log);
   const ranges: Range[] = [];
@@ -70,19 +82,26 @@ export function excerptLog(log: readonly string[]): LogExcerpt {
   }
 
   const rows: string[] = [];
-  let shown = 0;
+  let shown = -skipped;
   for (const range of ranges) {
     if (range.from > shown) rows.push(`… ${range.from - shown} lines`);
-    rows.push(...numberedRows(log, range));
+    rows.push(...numberedRows(log, range, skipped));
     shown = range.to + 1;
   }
   return {
-    total,
+    total: skipped + total,
     rows,
     ...(anchor !== undefined
-      ? { anchorLine: anchor + 1, signature: errorSignature(log[anchor]) }
+      ? { anchorLine: skipped + anchor + 1, signature: errorSignature(log[anchor]) }
       : {}),
   };
+}
+
+/** Where the excerpt starts, for its heading. */
+export function excerptStart(excerpt: LogExcerpt): string {
+  return excerpt.anchorLine !== undefined
+    ? `error found at line ${excerpt.anchorLine}`
+    : "no error line found, showing the end";
 }
 
 /** Strips what differs between builds of the same source: store hashes and build directories. */
@@ -93,7 +112,7 @@ export function errorSignature(line: string): string {
 }
 
 function findAnchor(log: readonly string[]): number | undefined {
-  for (const tier of ANCHOR_TIERS) {
+  for (const tier of COMPILED_TIERS) {
     const index = log.findIndex((line) => tier.some((pattern) => pattern.test(line)));
     if (index >= 0) return index;
   }
@@ -101,13 +120,14 @@ function findAnchor(log: readonly string[]): number | undefined {
 }
 
 /** Numbers each line; a run of identical lines prints once with its count. */
-function numberedRows(log: readonly string[], { from, to }: Range): string[] {
+function numberedRows(log: readonly string[], { from, to }: Range, skipped: number): string[] {
   const rows: string[] = [];
   for (let i = from; i <= to; i++) {
     let end = i;
     while (end < to && log[end + 1] === log[i]) end++;
     const line = clip(log[i]);
-    rows.push(end > i ? `${i + 1}-${end + 1}: ${line} (×${end - i + 1})` : `${i + 1}: ${line}`);
+    const [first, last] = [skipped + i + 1, skipped + end + 1];
+    rows.push(end > i ? `${first}-${last}: ${line} (×${end - i + 1})` : `${first}: ${line}`);
     i = end;
   }
   return rows;

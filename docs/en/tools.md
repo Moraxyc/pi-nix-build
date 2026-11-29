@@ -128,15 +128,15 @@ Inspects and controls background `nix_build` and `nix_check` runs. Build logs ar
 
 Each job accepts up to **20** watches via `notify.watches` or `nix_jobs` `update`. Every watch supports an optional `on` attention level. Where `match` is accepted, it performs a literal substring match by default and supports `regex: true`.
 
-| Event        | Fields                       | Trigger                                                                                                                                           |
-| ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `drv_failed` | `match?`, `regex?`           | Once per failed derivation (useful with `--keep-going`), with the last 20 log lines while the job runs. `match` filters by derivation name.       |
-| `drv_built`  | `match?`, `regex?`           | Once per completed derivation. `match` filters by derivation name.                                                                                |
-| `stalled`    | `minutes`                    | No Nix output or progress for `minutes`; resets automatically once activity resumes.                                                              |
-| `every`      | `minutes`                    | Periodic progress report every `minutes`.                                                                                                         |
-| `after`      | `minutes`                    | Once, `minutes` after the watch is added.                                                                                                         |
-| `progress`   | `percent` (`1`–`100`)        | Once when completed derivations reach `percent`% of planned builds.                                                                               |
-| `log_match`  | `match`, `regex?`, `repeat?` | Builder log line matches `match`. Fires on the first match by default; with `repeat: true`, batches up to 10 lines at most once every 10 seconds. |
+| Event        | Fields                       | Trigger                                                                                                                                                    |
+| ------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drv_failed` | `match?`, `regex?`           | Once per failed derivation (useful with `--keep-going`), with the [log excerpt](#failure-excerpts) while the job runs. `match` filters by derivation name. |
+| `drv_built`  | `match?`, `regex?`           | Once per completed derivation. `match` filters by derivation name.                                                                                         |
+| `stalled`    | `minutes`                    | No Nix output or progress for `minutes`; resets automatically once activity resumes.                                                                       |
+| `every`      | `minutes`                    | Periodic progress report every `minutes`.                                                                                                                  |
+| `after`      | `minutes`                    | Once, `minutes` after the watch is added.                                                                                                                  |
+| `progress`   | `percent` (`1`–`100`)        | Once when completed derivations reach `percent`% of planned builds.                                                                                        |
+| `log_match`  | `match`, `regex?`, `repeat?` | Builder log line matches `match`. Fires on the first match by default; with `repeat: true`, batches up to 10 lines at most once every 10 seconds.          |
 
 ### Attention Levels
 

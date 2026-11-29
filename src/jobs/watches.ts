@@ -1,6 +1,7 @@
 import { type Static, Type } from "typebox";
 import { type BuildDetails, total } from "../details.ts";
 import { formatDuration, formatPeer } from "../format.ts";
+import { excerptLog, excerptStart } from "../nix/excerpt.ts";
 import type { Build, BuildState } from "../nix/state.ts";
 import { StringEnum } from "../schema.ts";
 
@@ -18,8 +19,6 @@ const WATCH_EVENTS = [
 ] as const;
 
 const MAX_WATCHES = 20;
-/** Log lines quoted when a build fails. */
-const FAILED_LOG_LINES = 20;
 /** A repeating log match reports at most this often, with the lines matched in between. */
 const LOG_MATCH_INTERVAL_MS = 10_000;
 const LOG_MATCH_LINES = 10;
@@ -289,9 +288,12 @@ function buildLine(build: Build): string {
 
 function failedReport(build: Build): string {
   const lines = [buildLine(build)];
-  const log = build.log.slice(-FAILED_LOG_LINES);
-  if (log.length > 0) lines.push(`Last ${log.length} log lines:`, ...log);
-  else if (build.error) lines.push(build.error);
+  if (build.log.length > 0) {
+    const excerpt = excerptLog(build.log, build.logLines - build.log.length);
+    lines.push(`Log excerpt (${excerpt.total} lines, ${excerptStart(excerpt)}):`, ...excerpt.rows);
+  } else if (build.error) {
+    lines.push(build.error);
+  }
   return lines.join("\n");
 }
 

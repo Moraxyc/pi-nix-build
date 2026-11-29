@@ -59,6 +59,8 @@ export interface Build {
    * the run's log file keeps every line.
    */
   log: string[];
+  /** Builder output lines so far, `log` and the lines it dropped. */
+  logLines: number;
 }
 
 export type TransferKind = "download" | "upload" | "copy";
@@ -270,6 +272,7 @@ export class BuildState {
       case ResultType.PostBuildLogLine: {
         const line = logLine(String(first));
         build.log.push(line);
+        build.logLines++;
         if (build.log.length > LOG_TAIL_LINES) build.log.shift();
         this.onLog?.(build, line);
         return;
@@ -345,7 +348,7 @@ export class BuildState {
         return build;
       }
     }
-    const build: Build = { drv, name, status: "planned", log: [] };
+    const build: Build = { drv, name, status: "planned", log: [], logLines: 0 };
     this.builds.set(drv, build);
     return build;
   }

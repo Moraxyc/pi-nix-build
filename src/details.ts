@@ -199,7 +199,7 @@ export function snapshot(
     counts.builds[build.status]++;
     if (!finished && !inTree.has(build.drv)) continue;
     const keepLog = build.status === "failed" || (!finished && build.status === "running");
-    const { log, error, ...rest } = build;
+    const { log, logLines: _, error, ...rest } = build;
     const tail = build.status === "failed" ? log : log.slice(-RUNNING_LOG_LINES);
     const view: BuildView = keepLog ? { ...rest, log: tail } : rest;
     if (build.status === "failed" && error) view.error = error;

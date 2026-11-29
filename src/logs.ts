@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { formatPeer, splitLines } from "./format.ts";
 import { boundOutput, buildMatcher, listBuilds, matchBuilds } from "./jobs/query.ts";
-import { excerptLog } from "./nix/excerpt.ts";
+import { excerptLog, excerptStart } from "./nix/excerpt.ts";
 import { type Build, logLine } from "./nix/state.ts";
 import { readBuildLog } from "./runner.ts";
 import type { SessionRun } from "./runs.ts";
@@ -138,11 +138,7 @@ async function nixLog(target: string, cwd: string): Promise<string[]> {
 function formatLog(lead: string, lines: readonly string[], query: LogQuery): string {
   if (query.pattern === undefined && query.offset === undefined && query.limit === undefined) {
     const excerpt = excerptLog(lines);
-    const at =
-      excerpt.anchorLine !== undefined
-        ? `error found at line ${excerpt.anchorLine}`
-        : "no error line found, showing the end";
-    return `${lead} — excerpt of ${excerpt.total} lines, ${at}; pass offset, limit or pattern for more\n\n${excerpt.rows.join("\n")}`;
+    return `${lead} — excerpt of ${excerpt.total} lines, ${excerptStart(excerpt)}; pass offset, limit or pattern for more\n\n${excerpt.rows.join("\n")}`;
   }
   const { summary, body } = queryLines(lines, query);
   return body ? `${lead} — ${summary}\n\n${body}` : `${lead} — ${summary}`;
