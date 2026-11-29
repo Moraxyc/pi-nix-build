@@ -2,6 +2,7 @@ import { diagnoseErrors, type ErrorHint } from "./nix/diagnostics.ts";
 import type { DrvContext } from "./nix/drv.ts";
 import type { LogExcerpt } from "./nix/excerpt.ts";
 import type { RebuildFrontier } from "./nix/frontier.ts";
+import type { HashSites } from "./nix/hash-sites.ts";
 import type { BuildState, HashMismatch, Status, TransferKind } from "./nix/state.ts";
 import { storeName } from "./nix/store.ts";
 import { type BuildProfile, computeProfile } from "./profile.ts";
@@ -76,6 +77,8 @@ export interface BuildDetails {
   outputs: string[];
   errors: string[];
   hashMismatches: HashMismatch[];
+  /** Where the repository writes each mismatch's specified hash, keyed by that hash. */
+  hashSites?: Record<string, HashSites>;
   /** Structured root-cause hints for known high-frequency Nix errors. */
   hints?: ErrorHint[];
   /** Rebuild frontier and session `.drv` causal diffs for dry-run previews. */
@@ -149,7 +152,7 @@ export function snapshot(
   state: BuildState,
   base: Pick<
     BuildDetails,
-    "command" | "status" | "startedAt" | "finishedAt" | "logFile" | "dryRun"
+    "command" | "status" | "startedAt" | "finishedAt" | "logFile" | "dryRun" | "hashSites"
   > & {
     outputs?: string[];
   },

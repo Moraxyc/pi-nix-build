@@ -24,6 +24,7 @@ import {
   type RebuildFrontier,
 } from "./nix/frontier.ts";
 import { buildDrvSubgraph, DependencyGraph, topLevelDrvs } from "./nix/graph.ts";
+import { findHashSites, type HashSites } from "./nix/hash-sites.ts";
 import { type Build, type BuildState, extraErrors } from "./nix/state.ts";
 import { formatProfileText } from "./profile.ts";
 import { formatFrontierText } from "./render.ts";
@@ -205,20 +206,24 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
       if (targetDrvs) {
         options.sessionDrvs?.record({ targetKey, targetDrvs, allDrvs });
       }
-      const [failedLogs, failedDrvContexts] =
+      const [failedLogs, failedDrvContexts, hashSites] =
         status === "failed"
           ? await Promise.all([
               readFailedLogs(run.state, run.logFile, options.runs, finishedAt).catch(
                 () => undefined,
               ),
               loadFailedDrvContexts(run.state).catch(() => undefined),
+              run.state.hashMismatches.length > 0
+                ? findHashSites(run.state.hashMismatches, options.cwd).catch(() => undefined)
+                : undefined,
             ])
-          : [undefined, undefined];
+          : [undefined, undefined, undefined];
       latest = current(
         status,
         {
           finishedAt,
           outputs: command.parseOutputs(exit.stdout),
+          ...(hashSites ? { hashSites: Object.fromEntries(hashSites) } : {}),
         },
         failedLogs,
         failedDrvContexts,
@@ -335,6 +340,8 @@ export function summarize(details: BuildDetails, plainStderr: string[]): string 
       `  specified: ${mismatch.specified}`,
       `  got:       ${mismatch.got}`,
     );
+    const found = details.hashSites?.[mismatch.specified];
+    if (found) lines.push(...hashSiteLines(found));
   }
   const failed = details.builds.filter((build) => build.status === "failed");
   const finishedAt = details.finishedAt ?? details.startedAt;
@@ -368,6 +375,26 @@ export function summarize(details: BuildDetails, plainStderr: string[]): string 
   }
   if (details.profile) lines.push("", ...formatProfileText(details.profile));
   return truncateTail(lines.join("\n"), { maxBytes: DEFAULT_MAX_BYTES }).content;
+}
+
+/** Where the specified hash is written, with the line to put there instead. */
+function hashSiteLines({ repo, sites, omitted }: HashSites): string[] {
+  if (sites.length === 0) {
+    return [
+      `  Not written in ${repo === "." ? "this repository" : repo} in SRI, nix32 or hex form; it may come from an input or be computed.`,
+    ];
+  }
+  const lines =
+    sites.length + omitted === 1
+      ? []
+      : [
+          `  Written in ${plural(sites.length + omitted, "place")}; change the one for this derivation:`,
+        ];
+  for (const site of sites) {
+    lines.push(`  ${site.file}:${site.line}`, `    old: ${site.old}`, `    new: ${site.new}`);
+  }
+  if (omitted > 0) lines.push(`  … and ${omitted} more`);
+  return lines;
 }
 
 /** One failed derivation for the model; a failure it has seen before shrinks to what changed. */

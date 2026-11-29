@@ -44,6 +44,7 @@
     │   ├── drv.ts             # nix derivation show 读取器与失败推导上下文提取器
     │   ├── events.ts          # @nix internal-json 解析器
     │   ├── excerpt.ts         # 构建日志报错摘录
+    │   ├── hash-sites.ts      # 定位不匹配的固定输出 hash 写在何处
     │   ├── state.ts           # 构建、传输与 CA 推导状态机
     │   ├── graph.ts           # 本地 .drv 依赖读取器
     │   └── store.ts           # Store 路径与哈希辅助函数

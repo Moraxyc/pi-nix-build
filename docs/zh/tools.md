@@ -33,6 +33,7 @@
 - **摘录**：在完整构建日志中查找第一条错误行，例如编译器的 `file:line: error:`、`error[E…]`、`CMake Error`、`configure: error:`、缺失的 `pkg-config` 包、Python traceback 或失败的测试。摘录包含该行之前 3 行、之后 20 行和日志最后 10 行，并带行号。找不到错误行时展示最后 30 行。连续相同的行会折叠，超过 300 字符的行会截断。
 - **重复失败**：会话内按推导名记录失败。同一 `.drv` 以相同错误再次失败时，结果说明构建输入没有变化，只给出错误行。`.drv` 变了但错误相同时，说明这次修改没有修复问题。同一 `.drv` 出现不同错误时，提示构建可能不确定。
 - **日志文件**：每个失败推导的完整日志以纯文本（`<timestamp>-<pid>-<hash>-<name>.log`）保存在原始 `@nix` `internal-json` 日志旁，供详情视图使用。模型通过 `nix_log` 读取更多内容。
+- **Hash 不匹配**：在 git 仓库中用 `git grep`（包括已跟踪和未跟踪的文件）按 SRI、nix32 和 hex 三种写法查找声明的 hash。全零 hash 只在 `.nix` 文件中查找，同时查找 `lib.fakeHash` 之类的占位符和空的 `hash = ""`。每处匹配都列出 `file:line`，以及把 hash 换成 Nix 实际得到的值前后的那一行，最多 5 处。找不到时会明确说明。
 - **取消与退出**：收到 `AbortSignal` 或 pi 退出时发送 `SIGINT`，通知 Nix 终止构建并关闭 daemon 连接；5 秒后仍未退出则发送 `SIGKILL`。
 
 ## `nix_check`

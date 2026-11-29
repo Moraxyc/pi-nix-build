@@ -44,6 +44,7 @@ English | [简体中文](../zh/development.md)
     │   ├── drv.ts             # nix derivation show reader and derivation context extractor
     │   ├── events.ts          # @nix internal-json parser
     │   ├── excerpt.ts         # Error excerpt of a builder log
+    │   ├── hash-sites.ts      # Finds where a mismatched fixed-output hash is written
     │   ├── state.ts           # Build, transfer, and CA-derivation state machine
     │   ├── graph.ts           # Local .drv dependency reader
     │   └── store.ts           # Store-directory path and hash helpers
