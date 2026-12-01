@@ -11,7 +11,6 @@ import { BACKGROUND_PARAM, type BuildCommand } from "../command.ts";
 import type { BuildDetails } from "../details.ts";
 import { singleLine } from "../format.ts";
 import { type JobManager, watchLines } from "../jobs/manager.ts";
-import { exitNotifySchema, watchListSchema } from "../jobs/watches.ts";
 import type { LiveSink } from "../live.ts";
 import type { SessionDrvTracker } from "../nix/drv-session.ts";
 import { renderBuild } from "../render.ts";
@@ -19,16 +18,7 @@ import type { SessionRuns } from "../runs.ts";
 
 export const backgroundParameters = {
   [BACKGROUND_PARAM]: Type.Optional(
-    Type.Boolean({
-      description:
-        "Run asynchronously and return a job id (see nix_jobs). Use for multi-minute runs.",
-    }),
-  ),
-  notify: Type.Optional(
-    Type.Object(
-      { ...exitNotifySchema, watches: Type.Optional(watchListSchema) },
-      { description: "Background notifications and watches." },
-    ),
+    Type.Boolean({ description: "Run async, return job id (see nix_jobs)." }),
   ),
 };
 
@@ -48,11 +38,8 @@ export async function executeNixCommand(
   sessionDrvs?: SessionDrvTracker,
   runs?: SessionRuns,
 ): Promise<AgentToolResult<BuildDetails | undefined> & { isError?: boolean }> {
-  if (params.notify && !params.background) {
-    throw new Error("notify applies to background runs; pass background: true.");
-  }
   if (params.background) {
-    const job = await jobs.start(command, params.notify ?? {}, ctx);
+    const job = await jobs.start(command, {}, ctx);
     return {
       content: [
         {
@@ -60,7 +47,7 @@ export async function executeNixCommand(
           text: [
             `Started ${job.id} in the background: ${job.run.live.command}`,
             ...watchLines(job),
-            "Keep working; you will be notified. nix_jobs can wait for, re-watch or stop it.",
+            "Keep working; you will be notified. nix_jobs can wait for, watch, or stop it.",
           ].join("\n"),
         },
       ],

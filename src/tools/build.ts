@@ -29,12 +29,10 @@ export function registerBuildTool(
     name: TOOL_NAMES.build,
     label: "Nix Build",
     description:
-      "Build with `nix build` (installables) or `nix-build` (file/expr/attrs) with live progress. Returns outputs, dry-run plan with rebuild frontier & session .drv diff (dryRun: true), or failure diagnostics (error log excerpts, .drv context, hash mismatches, hints; nix_log reads more). Supports background: true (see nix_jobs).",
-    promptSnippet: "Build Nix targets with live progress; returns outputs or failure diagnostics",
+      "Run nix build or nix-build. On failure: log excerpts, .drv context, hash mismatches, hints.",
+    promptSnippet: "Build Nix targets (live progress, outputs, failure diagnostics)",
     promptGuidelines: [
-      "Use nix_build instead of `nix build`/`nix-build` in bash or process.",
-      "Use dryRun: true to preview builds, rebuild frontier, session .drv diffs, and estimates after Nix edits or flake input changes.",
-      "Use background: true for multi-minute nix_build/nix_check runs with notify.watches instead of polling nix_jobs status.",
+      "Use background: true for multi-minute builds/checks instead of polling nix_jobs.",
     ],
     parameters,
 

@@ -8,7 +8,7 @@ Runs `nix build` or `nix-build` with live progress reporting in the UI.
 
 ### Parameters
 
-`installables` selects flake mode (`nix build`); `file`, `expr`, and `attrs` select non-flake mode (`nix-build`). The two modes cannot be combined, `file` and `expr` are mutually exclusive, and `notify` requires `background: true`.
+`installables` selects flake mode (`nix build`); `file`, `expr`, and `attrs` select non-flake mode (`nix-build`). The two modes cannot be combined, and `file` and `expr` are mutually exclusive.
 
 | Parameter      | Type       | Description                                                                                                                                                                                       |
 | -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -20,7 +20,6 @@ Runs `nix build` or `nix-build` with live progress reporting in the UI.
 | `outLink`      | `string`   | Result symlink path (`--out-link <path>`). No symlink is created by default (`--no-link` / `--no-out-link`).                                                                                      |
 | `dryRun`       | `boolean`  | Passes `--dry-run` and previews planned derivations, rebuild frontier, session `.drv` causal diffs, top-level dependencies, fetch count, and rough historical duration estimate without building. |
 | `background`   | `boolean`  | Starts the build asynchronously and returns a job ID immediately (e.g. `nix-1`).                                                                                                                  |
-| `notify`       | `object`   | Background notification settings: `{ onSuccess?, onFailure?, watches? }`.                                                                                                                         |
 
 ### Behavior and Output
 
@@ -38,11 +37,9 @@ Runs `nix build` or `nix-build` with live progress reporting in the UI.
 
 ## `nix_check`
 
-Runs `nix flake check` with live progress reporting, dependency tree, failure diagnostics, and background watch support.
+Runs `nix flake check` with live progress reporting, dependency tree, failure diagnostics, and background execution.
 
 ### Parameters
-
-`notify` requires `background: true`.
 
 | Parameter    | Type       | Description                                                                                 |
 | ------------ | ---------- | ------------------------------------------------------------------------------------------- |
@@ -52,7 +49,6 @@ Runs `nix flake check` with live progress reporting, dependency tree, failure di
 | `outLink`    | `string`   | Prefix for check result symlinks (`--out-link <path>`). No symlinks are created by default. |
 | `extraArgs`  | `string[]` | Extra CLI flags, e.g. `["--keep-going", "--impure", "-j", "4"]`.                            |
 | `background` | `boolean`  | Starts the check asynchronously and returns a job ID immediately (e.g. `nix-1`).            |
-| `notify`     | `object`   | Background notification settings: `{ onSuccess?, onFailure?, watches? }`.                   |
 
 ### Behavior and Output
 
@@ -127,7 +123,7 @@ Inspects and controls background `nix_build` and `nix_check` runs. Build logs ar
 
 ### Watches
 
-Each job accepts up to **20** watches via `notify.watches` or `nix_jobs` `update`. Every watch supports an optional `on` attention level. Where `match` is accepted, it performs a literal substring match by default and supports `regex: true`.
+Each job accepts up to **20** watches via `nix_jobs` `update`. Every watch supports an optional `on` attention level. Where `match` is accepted, it performs a literal substring match by default and supports `regex: true`.
 
 | Event        | Fields                       | Trigger                                                                                                                                                    |
 | ------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

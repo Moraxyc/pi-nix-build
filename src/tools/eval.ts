@@ -29,12 +29,10 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: Se
   pi.registerTool({
     name: TOOL_NAMES.eval,
     label: "Nix Eval",
-    description:
-      "Evaluate a Nix value with `nix eval` (installable) or `nix-instantiate --eval --strict` (file/expr/attrs), as JSON by default. Shows progress for fetches/IFD; cuts values >50KB to a file.",
-    promptSnippet: "Evaluate Nix values (JSON by default); returns value or error",
+    description: "Run nix eval or nix-instantiate --eval --strict.",
+    promptSnippet: "Evaluate Nix values (JSON by default)",
     promptGuidelines: [
-      "Use nix_eval instead of `nix eval`/`nix-instantiate --eval` in bash unless piping output.",
-      'Narrow large values with apply (e.g. "builtins.attrNames").',
+      "Use nix_eval instead of `nix eval`/`nix-instantiate --eval` unless piping output.",
     ],
     parameters: evalParameters,
 

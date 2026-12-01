@@ -24,41 +24,26 @@ const LOG_MATCH_INTERVAL_MS = 10_000;
 const LOG_MATCH_LINES = 10;
 const MINUTE_MS = 60_000;
 
-const attention = (description: string) => StringEnum(ATTENTIONS, { description });
-
 export const watchSchema = Type.Object({
-  event: StringEnum(WATCH_EVENTS, {
-    description:
-      "drv_failed | drv_built | stalled (minutes) | every (minutes) | after (minutes) | progress (percent) | log_match (match).",
-  }),
+  event: StringEnum(WATCH_EVENTS),
   match: Type.Optional(
-    Type.String({
-      description:
-        "drv_failed/drv_built: build name filter; log_match: log text. Literal unless regex.",
-    }),
+    Type.String({ description: "drv_* name or log_match text; literal unless regex." }),
   ),
-  regex: Type.Optional(Type.Boolean({ description: "Regex match." })),
-  minutes: Type.Optional(
-    Type.Number({ exclusiveMinimum: 0, description: "For stalled/every/after." }),
-  ),
-  percent: Type.Optional(Type.Number({ minimum: 1, maximum: 100, description: "For progress." })),
-  repeat: Type.Optional(
-    Type.Boolean({
-      description: "log_match: keep reporting batched matches.",
-    }),
-  ),
-  on: Type.Optional(attention("turn (default, wakes), context (silent), ignore.")),
+  regex: Type.Optional(Type.Boolean()),
+  minutes: Type.Optional(Type.Number({ exclusiveMinimum: 0, description: "stalled/every/after." })),
+  percent: Type.Optional(Type.Number({ minimum: 1, maximum: 100, description: "progress." })),
+  repeat: Type.Optional(Type.Boolean({ description: "log_match: batch ongoing matches." })),
+  on: Type.Optional(StringEnum(ATTENTIONS, { description: "Default turn; context is silent." })),
 });
 export type Watch = Static<typeof watchSchema>;
 
 export const exitNotifySchema = {
-  onSuccess: Type.Optional(attention("On success (default turn).")),
-  onFailure: Type.Optional(attention("On failure (default turn; ignore→context).")),
+  onSuccess: Type.Optional(StringEnum(ATTENTIONS)),
+  onFailure: Type.Optional(StringEnum(ATTENTIONS, { description: "ignore→context." })),
 };
 
 export const watchListSchema = Type.Array(watchSchema, {
   maxItems: MAX_WATCHES,
-  description: "Run watches.",
 });
 
 /** One watch that went off. */

@@ -5,22 +5,14 @@ import { isLegacySource, legacySourceArgs, legacySourceParameters } from "./lega
 export const buildParameters = Type.Object({
   installables: Type.Optional(
     Type.Array(Type.String(), {
-      description:
-        'Flake targets for `nix build`, e.g. ".#foo" (default "."). Exclusive with file/expr/attrs.',
+      description: 'Flake targets (default ["."]); exclusive with file/expr/attrs.',
     }),
   ),
-  ...legacySourceParameters("nix-build"),
-  extraArgs: Type.Optional(
-    Type.Array(Type.String(), {
-      description: 'Extra CLI flags, e.g. ["--impure", "--keep-going", "-j", "4"].',
-    }),
-  ),
-  outLink: Type.Optional(Type.String({ description: "Result symlink path (default: none)." })),
+  ...legacySourceParameters(),
+  extraArgs: Type.Optional(Type.Array(Type.String(), { description: "Extra CLI flags." })),
+  outLink: Type.Optional(Type.String({ description: "Result symlink path (default none)." })),
   dryRun: Type.Optional(
-    Type.Boolean({
-      description:
-        "Preview planned builds, rebuild frontier, session .drv diff, fetches, and estimated duration (`--dry-run`).",
-    }),
+    Type.Boolean({ description: "--dry-run: plan, rebuild frontier, .drv diff, estimate." }),
   ),
 });
 

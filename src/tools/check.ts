@@ -28,13 +28,8 @@ export function registerCheckTool(
   pi.registerTool({
     name: TOOL_NAMES.check,
     label: "Nix Check",
-    description:
-      "Run `nix flake check` with live progress. Returns check status or failure diagnostics (error log excerpts, .drv context, hash mismatches, hints, eval errors). Supports background: true (see nix_jobs).",
-    promptSnippet: "Run nix flake check with live progress; returns status or failure diagnostics",
-    promptGuidelines: [
-      "Use nix_check instead of `nix flake check` in bash/process or manual nix_build calls.",
-      'Use extraArgs: ["--keep-going"] to collect all failures, or noBuild: true for eval-only checks.',
-    ],
+    description: "Run nix flake check. Same failure diagnostics as nix_build.",
+    promptSnippet: "Run nix flake check (live progress, failure diagnostics)",
     parameters,
 
     execute(toolCallId, params, signal, onUpdate, ctx) {

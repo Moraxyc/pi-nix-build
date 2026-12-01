@@ -21,41 +21,30 @@ const STOP_WAIT_MS = 15_000;
 
 const parameters = Type.Object({
   action: StringEnum(["list", "status", "drv", "wait", "update", "stop"] as const, {
-    description:
-      "list | status | drv (.drv context/env) | wait | update (watches/notify) | stop. Build logs: nix_log.",
+    description: "drv: .drv context/env; update: watches/notify. Logs: nix_log.",
   }),
-  job: Type.Optional(Type.String({ description: 'Job id, e.g. "nix-1" (required except list).' })),
-  drv: Type.Optional(
-    Type.String({
-      description: "drv: drv path, name, or unique substring (optional if unambiguous).",
-    }),
-  ),
-  pattern: Type.Optional(
-    Type.String({ description: "drv: filter env attrs (literal unless regex)." }),
-  ),
-  regex: Type.Optional(Type.Boolean({ description: "drv: regex pattern." })),
-  ignoreCase: Type.Optional(Type.Boolean({ description: "drv: case-insensitive." })),
+  job: Type.Optional(Type.String({ description: 'Required except list (e.g. "nix-1").' })),
+  drv: Type.Optional(Type.String({ description: "drv: path, name, or substring." })),
+  pattern: Type.Optional(Type.String({ description: "drv: filter env (literal unless regex)." })),
+  regex: Type.Optional(Type.Boolean()),
+  ignoreCase: Type.Optional(Type.Boolean()),
   timeoutSeconds: Type.Optional(
     Type.Number({
       exclusiveMinimum: 0,
-      description: `wait: timeout seconds (default ${DEFAULT_WAIT_SECONDS}).`,
+      description: `wait: default ${DEFAULT_WAIT_SECONDS}s.`,
     }),
   ),
-  notify: Type.Optional(
-    Type.Object(exitNotifySchema, { description: "update: exit notifications." }),
-  ),
+  notify: Type.Optional(Type.Object(exitNotifySchema, { description: "update: exit attention." })),
   watches: Type.Optional(
     Type.Object(
       {
         mode: StringEnum(["append", "replace", "remove", "clear"] as const),
         items: Type.Optional(watchListSchema),
         indexes: Type.Optional(
-          Type.Array(Type.Integer({ minimum: 0 }), {
-            description: "remove: watch indexes from status.",
-          }),
+          Type.Array(Type.Integer({ minimum: 0 }), { description: "For remove." }),
         ),
       },
-      { description: "update: modify watches." },
+      { description: "update: watches." },
     ),
   ),
 });
@@ -64,9 +53,8 @@ export function registerJobsTool(pi: ExtensionAPI, jobs: JobManager): void {
   pi.registerTool({
     name: TOOL_NAMES.jobs,
     label: "Nix Jobs",
-    description:
-      "Inspect and control background nix_build/nix_check jobs. Use status occasionally, drv to inspect local .drv context or search env, and wait only when blocked on the result.",
-    promptSnippet: "Manage background Nix jobs (status, .drv context, watches, wait, stop)",
+    description: "Control background nix_build/nix_check jobs. Wait only when blocked.",
+    promptSnippet: "Manage background Nix jobs (status, .drv, watches, wait, stop)",
     parameters,
 
     async execute(_toolCallId, params, signal) {

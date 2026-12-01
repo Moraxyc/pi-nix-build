@@ -5,27 +5,18 @@ import { isLegacySource, legacySourceArgs, legacySourceParameters } from "./lega
 
 export const evalParameters = Type.Object({
   installable: Type.Optional(
-    Type.String({
-      description:
-        'Flake target for `nix eval`, e.g. "nixpkgs#hello.version". Exclusive with file/expr/attrs.',
-    }),
+    Type.String({ description: "Flake target (nix eval); exclusive with file/expr/attrs." }),
   ),
-  ...legacySourceParameters("nix-instantiate"),
+  ...legacySourceParameters(),
   apply: Type.Optional(
-    Type.String({
-      description: 'Function for `--apply` (installable only), e.g. "builtins.attrNames".',
-    }),
+    Type.String({ description: '--apply fn (installable only, e.g. "builtins.attrNames").' }),
   ),
   format: Type.Optional(
     StringEnum(["json", "raw", "nix"] as const, {
-      description: "json (default), raw (string as-is, installable only), or nix.",
+      description: "Default json; raw is installable-only.",
     }),
   ),
-  extraArgs: Type.Optional(
-    Type.Array(Type.String(), {
-      description: 'Extra CLI flags, e.g. ["--impure"].',
-    }),
-  ),
+  extraArgs: Type.Optional(Type.Array(Type.String(), { description: "Extra CLI flags." })),
 });
 
 export type EvalParams = Static<typeof evalParameters>;

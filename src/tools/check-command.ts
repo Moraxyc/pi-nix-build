@@ -2,16 +2,12 @@ import { type Static, Type } from "typebox";
 import type { BuildCommand } from "../command.ts";
 
 export const checkParameters = Type.Object({
-  flake: Type.Optional(Type.String({ description: 'Flake URL (default ".").' })),
-  noBuild: Type.Optional(Type.Boolean({ description: "Evaluate only (`--no-build`)." })),
-  allSystems: Type.Optional(Type.Boolean({ description: "Check all systems (`--all-systems`)." })),
-  outLink: Type.Optional(
-    Type.String({ description: "Result symlink prefix (`--out-link`; default: none)." }),
-  ),
+  flake: Type.Optional(Type.String({ description: 'Default ".".' })),
+  noBuild: Type.Optional(Type.Boolean({ description: "--no-build." })),
+  allSystems: Type.Optional(Type.Boolean({ description: "--all-systems." })),
+  outLink: Type.Optional(Type.String({ description: "Symlink prefix (default none)." })),
   extraArgs: Type.Optional(
-    Type.Array(Type.String(), {
-      description: 'Extra CLI flags, e.g. ["--keep-going", "--impure"].',
-    }),
+    Type.Array(Type.String(), { description: 'Extra CLI flags (e.g. ["--keep-going"]).' }),
   ),
 });
 

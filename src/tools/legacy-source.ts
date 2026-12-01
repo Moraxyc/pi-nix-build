@@ -1,19 +1,13 @@
 import { Type } from "typebox";
 
 /** `file`, `expr` and `attrs`: how `nix-build` and `nix-instantiate` select what to work on. */
-export function legacySourceParameters(program: "nix-build" | "nix-instantiate") {
+export function legacySourceParameters() {
   return {
     file: Type.Optional(
-      Type.String({
-        description: `Non-flake file for \`${program}\` (default ./default.nix with attrs).`,
-      }),
+      Type.String({ description: "Nix file (default ./default.nix with attrs)." }),
     ),
-    expr: Type.Optional(Type.String({ description: `Non-flake expr for \`${program} -E\`.` })),
-    attrs: Type.Optional(
-      Type.Array(Type.String(), {
-        description: `Non-flake attr paths for \`${program} -A\`.`,
-      }),
-    ),
+    expr: Type.Optional(Type.String({ description: "Nix expression (-E)." })),
+    attrs: Type.Optional(Type.Array(Type.String(), { description: "Attr paths (-A)." })),
   };
 }
 
