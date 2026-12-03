@@ -22,11 +22,11 @@
     "nix": {
       "flake": false,
       "locked": {
-        "lastModified": 1795897582,
-        "narHash": "sha256-LDhLSQSRu7T9zH9gP8pXEAn2nPu2jxhTjguBp0crPIs=",
+        "lastModified": 1796245605,
+        "narHash": "sha256-b80btXsJevJG7cFyB60LX6hM+FmvJYpqwHtEYjAF3MQ=",
         "owner": "NixOS",
         "repo": "nix",
-        "rev": "db565067731f12222be32699b46450c43d104cf6",
+        "rev": "24e2b64fe683b5e8fb71b67b8271273a1bb6f36f",
         "type": "github"
       },
       "original": {
@@ -47,11 +47,11 @@
         "nixpkgs": []
       },
       "locked": {
-        "lastModified": 1795894162,
-        "narHash": "sha256-gd/ELBtxxNGVD6f4pGBsQw3E/Yd6u0qfbZHT2E7NGvQ=",
+        "lastModified": 1796276933,
+        "narHash": "sha256-E2C564piKu5af5zZVZh2xQjz/eH45Dj8o8xRGfzT5L0=",
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "rev": "36bb2486e0426bb2b4bee60f62378aa45f8a74e2",
+        "rev": "6a8b297e5511e51b6da5b6c72de8ff85aba1dcaf",
         "type": "github"
       },
       "original": {
