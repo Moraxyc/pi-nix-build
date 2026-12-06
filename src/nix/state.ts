@@ -153,6 +153,8 @@ export class BuildState {
   readonly evaluation = { files: 0, current: undefined as string | undefined };
   /** Running `fetchTree` activities (flake inputs, fetchGit, ...) by activity id. */
   readonly fetches = new Map<ActivityId, string>();
+  /** Incremented whenever builds are added or change status (not on log lines or progress). */
+  structureVersion = 0;
 
   /** Called with every builder log line as it arrives; `Build.log` keeps only the tail. */
   onLog: ((build: Build, line: string) => void) | undefined;
@@ -206,7 +208,7 @@ export class BuildState {
     switch (event.type) {
       case ActivityType.Build: {
         const build = this.build(String(first));
-        build.status = "running";
+        this.setBuildStatus(build, "running");
         build.startedAt ??= now;
         if (second) build.host = String(second);
         this.activities.set(event.id, { kind: "build", drv: build.drv });
@@ -259,7 +261,7 @@ export class BuildState {
     const build = this.builds.get(ref.drv);
     if (open > 0 || !build || build.status !== "running") return;
     // Failures arrive later as error messages and override this.
-    build.status = "done";
+    this.setBuildStatus(build, "done");
     build.finishedAt = now;
   }
 
@@ -328,7 +330,7 @@ export class BuildState {
     const mismatch = HASH_MISMATCH.exec(msg);
     if (mismatch) {
       const build = this.build(mismatch[1]);
-      build.status = "failed";
+      this.setBuildStatus(build, "failed");
       build.finishedAt ??= now;
       if (!this.hashMismatches.some((m) => m.drv === mismatch[1])) {
         this.hashMismatches.push({ drv: mismatch[1], specified: mismatch[2], got: mismatch[3] });
@@ -339,7 +341,7 @@ export class BuildState {
       const drv = pattern.exec(msg)?.[1];
       if (!drv) continue;
       const build = this.build(drv);
-      build.status = DEPENDENCY_FAILED.test(msg) ? "blocked" : "failed";
+      this.setBuildStatus(build, DEPENDENCY_FAILED.test(msg) ? "blocked" : "failed");
       build.finishedAt ??= now;
       if (build.status === "failed" && !this.hasMismatch(build)) build.error ??= msg;
       return;
@@ -370,6 +372,7 @@ export class BuildState {
     }
     const build: Build = { drv, name, status: "planned", log: [], logLines: 0 };
     this.builds.set(drv, build);
+    this.structureVersion++;
     const list = this.plannedByName.get(name);
     if (list) list.push(build);
     else this.plannedByName.set(name, [build]);
@@ -391,6 +394,12 @@ export class BuildState {
       this.transfers.set(key, transfer);
     }
     return transfer;
+  }
+
+  private setBuildStatus(build: Build, status: Status): void {
+    if (build.status === status) return;
+    build.status = status;
+    this.structureVersion++;
   }
 
   private run(transfer: Transfer, now: number): void {

@@ -9,6 +9,7 @@ import {
   truncateToWidth,
   visibleWidth,
 } from "@earendil-works/pi-tui";
+import type { TransferView } from "./details.ts";
 import { formatPeer } from "./format.ts";
 import type { LiveRun } from "./live.ts";
 import { hasNotableFrontier } from "./nix/frontier.ts";
@@ -55,9 +56,11 @@ interface Region {
 interface TreeLine {
   /** Unset for rows that cannot be selected, such as transfers. */
   drv?: string;
-  text: string;
+  /** Rendered tree prefix before a build row, or the full text for non-build notice rows. */
+  prefix: string;
   /** Width of the indentation and branch before the row's icon. */
   indent: number;
+  transfer?: TransferView;
 }
 
 interface Pane {
@@ -105,6 +108,9 @@ export class DetailView implements Component {
   /** Selection the tree was last scrolled to, so panning by hand sticks until it changes. */
   private followed: string | undefined;
   private rows: TreeLine[] = [];
+  private cachedTreeKey: string | undefined;
+  private cachedBuildRows: TreeLine[] = [];
+  private cachedSummary: { key: string; lines: string[] } | undefined;
   private summaryLines: string[] = [];
   private summaryScroll = 0;
   private bodyHeight = 0;
@@ -143,7 +149,7 @@ export class DetailView implements Component {
     if (this.view === "summary") return this.renderSummary(width, height, details, now);
     if (this.view === "help") return this.renderHelp(width, height, details, now);
 
-    this.rows = this.treeLines(now);
+    this.rows = this.treeLines(details);
     this.selectDefault();
     const sideBySide = width >= SIDE_BY_SIDE_MIN_WIDTH;
     this.sideBySide = sideBySide;
@@ -165,7 +171,7 @@ export class DetailView implements Component {
       this.logPane = { top: 4 + treeHeight, left: 0, width, height: bodyHeight - treeHeight - 1 };
     }
 
-    const tree = this.treeRows();
+    const tree = this.treeRows(details, now);
     const log = this.logRows();
     const lines = this.heading(details, now, width);
     if (sideBySide) {
@@ -433,38 +439,41 @@ export class DetailView implements Component {
     now: number,
     width: number,
   ): string[] {
-    if (details.dryRun) {
-      if (details.frontier && hasNotableFrontier(details.frontier)) {
-        return [
-          "",
-          ...renderFrontier(details.frontier, { expanded: true, indent: " " }, this.theme),
-        ];
-      }
-      return ["", ` ${this.theme.fg("dim", "No timing profile for dry-run previews.")}`];
-    }
     const running = details.status === "running";
-    const profile =
-      !running && details.profile
-        ? details.profile
-        : computeProfile(this.run.state.builds.values(), (drv) => this.run.inputsOf(drv), {
-            startedAt: details.startedAt,
-            endAt: details.finishedAt ?? now,
-            topN: DEFAULT_TOP_N,
-          });
-    if (!profile) {
-      const msg = running
-        ? "Waiting for builds to start…"
-        : "No derivations were built in this run.";
-      return ["", ` ${this.theme.fg("dim", msg)}`];
+    const wide = width >= 90 ? 1 : 0;
+    const cacheKey = running ? undefined : `${details.status}:${details.finishedAt ?? 0}:${wide}`;
+    if (cacheKey && this.cachedSummary?.key === cacheKey) return this.cachedSummary.lines;
+    let lines: string[];
+    if (details.dryRun) {
+      lines =
+        details.frontier && hasNotableFrontier(details.frontier)
+          ? ["", ...renderFrontier(details.frontier, { expanded: true, indent: " " }, this.theme)]
+          : ["", ` ${this.theme.fg("dim", "No timing profile for dry-run previews.")}`];
+    } else {
+      const profile =
+        !running && details.profile
+          ? details.profile
+          : computeProfile(this.run.state.builds.values(), (drv) => this.run.inputsOf(drv), {
+              startedAt: details.startedAt,
+              endAt: details.finishedAt ?? now,
+              topN: DEFAULT_TOP_N,
+            });
+      lines = profile
+        ? [
+            "",
+            ...renderProfile(
+              profile,
+              { topN: DEFAULT_TOP_N, indent: " ", barWidth: wide ? 16 : 0, running },
+              this.theme,
+            ),
+          ]
+        : [
+            "",
+            ` ${this.theme.fg("dim", running ? "Waiting for builds to start…" : "No derivations were built in this run.")}`,
+          ];
     }
-    return [
-      "",
-      ...renderProfile(
-        profile,
-        { topN: DEFAULT_TOP_N, indent: " ", barWidth: width >= 90 ? 16 : 0, running },
-        this.theme,
-      ),
-    ];
+    if (cacheKey) this.cachedSummary = { key: cacheKey, lines };
+    return lines;
   }
 
   private scrollSummary(lines: number): void {
@@ -473,39 +482,45 @@ export class DetailView implements Component {
   }
 
   /** Every build, so finished ones can be inspected too, then running transfers. */
-  private treeLines(now: number): TreeLine[] {
+  private treeLines(details: ReturnType<LiveRun["details"]>): TreeLine[] {
     const { state } = this.run;
-    const forest = dependencyForest(
-      [...state.builds.keys()],
-      (drv) => this.run.inputsOf(drv),
-      this.onlyActive ? (drv) => isActive(state.builds.get(drv)) : () => true,
-    );
-    const lines: TreeLine[] = [];
-    const border = (text: string) => this.theme.fg("borderMuted", text);
-    const walk = (nodes: TreeNode[], indent: string, root: boolean) => {
-      nodes.forEach((node, i) => {
-        const build = state.builds.get(node.drv);
-        if (!build) return;
-        const last = i === nodes.length - 1;
-        const branch = root ? "" : border(last ? "└─ " : "├─ ");
-        const estimateMs =
-          build.status === "running" || (this.run.details().dryRun && build.status === "planned")
-            ? this.run.estimate(build.name, build.host)
-            : undefined;
-        lines.push({
-          drv: node.drv,
-          text: `${indent}${branch}${treeRow({ ...build, estimateMs }, now, this.theme)}`,
-          indent: visibleWidth(indent + branch),
+    const key = `${state.structureVersion}:${this.run.graphVersion?.() ?? 0}:${this.onlyActive ? 1 : 0}`;
+    if (this.cachedTreeKey !== key) {
+      const forest = dependencyForest(
+        [...state.builds.keys()],
+        (drv) => this.run.inputsOf(drv),
+        this.onlyActive ? (drv) => isActive(state.builds.get(drv)) : () => true,
+      );
+      const buildRows: TreeLine[] = [];
+      const walk = (nodes: TreeNode[], indent: string, depth: number) => {
+        nodes.forEach((node, i) => {
+          if (!state.builds.has(node.drv)) return;
+          const last = i === nodes.length - 1;
+          const branch = depth === 0 ? "" : last ? "└─ " : "├─ ";
+          const rawPrefix = `${indent}${branch}`;
+          buildRows.push({
+            drv: node.drv,
+            prefix:
+              depth === 0 ? rawPrefix : ` ${this.theme.fg("borderMuted", rawPrefix.slice(1))}`,
+            indent: 1 + depth * 3,
+          });
+          walk(node.children, depth === 0 ? indent : `${indent}${last ? "   " : "│  "}`, depth + 1);
         });
-        walk(node.children, root ? indent : indent + border(last ? "   " : "│  "), false);
-      });
-    };
-    walk(forest, " ", true);
-    for (const transfer of this.run.details().transfers) {
-      lines.push({ text: ` ${transferRow(transfer, this.theme)}`, indent: 1 });
+      };
+      walk(forest, " ", 0);
+      this.cachedBuildRows = buildRows;
+      this.cachedTreeKey = key;
+    }
+    const { transfers } = details;
+    if (transfers.length === 0 && (this.cachedBuildRows.length > 0 || !this.onlyActive)) {
+      return this.cachedBuildRows;
+    }
+    const lines = [...this.cachedBuildRows];
+    for (const transfer of transfers) {
+      lines.push({ prefix: "", indent: 1, transfer });
     }
     if (lines.length === 0 && this.onlyActive) {
-      lines.push({ text: ` ${this.theme.fg("dim", "no running or failed builds")}`, indent: 1 });
+      lines.push({ prefix: ` ${this.theme.fg("dim", "no running or failed builds")}`, indent: 1 });
     }
     return lines;
   }
@@ -518,7 +533,7 @@ export class DetailView implements Component {
     this.selected = pick("running") ?? pick("failed") ?? this.rows.find((row) => row.drv)?.drv;
   }
 
-  private treeRows(): string[] {
+  private treeRows(details: ReturnType<LiveRun["details"]>, now: number): string[] {
     const index = this.rows.findIndex((row) => row.drv === this.selected);
     const { height } = this.treePane;
     if (index >= 0) {
@@ -533,13 +548,25 @@ export class DetailView implements Component {
       this.follow(selected.indent, width);
     }
     const shown = this.rows.slice(this.treeScroll, this.treeScroll + height);
-    this.treeOverflow = Math.max(0, ...shown.map((row) => visibleWidth(row.text))) - width;
-    return shown.map((row) => {
+    const rendered = shown.map((row) => {
+      if (row.transfer) return ` ${transferRow(row.transfer, this.theme)}`;
+      if (!row.drv) return row.prefix;
+      const build = this.run.state.builds.get(row.drv);
+      if (!build) return row.prefix;
+      const estimateMs =
+        build.status === "running" || (details.dryRun && build.status === "planned")
+          ? this.run.estimate(build.name, build.host)
+          : undefined;
+      return `${row.prefix}${treeRow({ ...build, estimateMs }, now, this.theme)}`;
+    });
+    this.treeOverflow = Math.max(0, ...rendered.map((text) => visibleWidth(text))) - width;
+    return shown.map((row, i) => {
+      const full = rendered[i];
       // The first column marks that the rows continue to the left.
       const text =
         this.treeColumn > 0
-          ? `${this.theme.fg("dim", "…")}${sliceByColumn(row.text, this.treeColumn + 1, width - 1)}`
-          : row.text;
+          ? `${this.theme.fg("dim", "…")}${sliceByColumn(full, this.treeColumn + 1, width - 1)}`
+          : full;
       if (row.drv !== this.selected) return text;
       return this.theme.bg("selectedBg", fitTo(text, width));
     });

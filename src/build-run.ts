@@ -30,7 +30,7 @@ import { formatProfileText } from "./profile.ts";
 import { formatFrontierText } from "./render.ts";
 import { buildLogPath, readBuildLogs, runNix, writePlainLog } from "./runner.ts";
 import type { SessionRuns } from "./runs.ts";
-import { pruneForest } from "./tree.ts";
+import { dependencyForest, pruneForest, type TreeNode } from "./tree.ts";
 
 /** Failed derivations whose logs a summary shows; the rest are only named. */
 const MAX_SHOWN_FAILURES = 3;
@@ -97,6 +97,30 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
       lastActivity = Date.now();
     },
   });
+  let runningTreeCache: { key: string; tree: TreeNode[]; inTree: Set<string> } | undefined;
+  const runningTree = () => {
+    const key = `${run.state.structureVersion}:${graph.version}`;
+    if (runningTreeCache?.key === key) return runningTreeCache;
+    const tree = dependencyForest(
+      [...run.state.builds.keys()],
+      (drv) => graph.inputsOf(drv),
+      (drv) => {
+        const s = run.state.builds.get(drv)?.status;
+        return s === "running" || s === "failed";
+      },
+    );
+    const inTree = new Set<string>();
+    const collect = (nodes: TreeNode[]) => {
+      for (const node of nodes) {
+        inTree.add(node.drv);
+        collect(node.children);
+      }
+    };
+    collect(tree);
+    runningTreeCache = { key, tree, inTree };
+    return runningTreeCache;
+  };
+
   const current = (
     status: RunStatus,
     extra: Partial<BuildDetails> = {},
@@ -118,6 +142,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
       {
         inputsOf: (drv) => graph.inputsOf(drv),
         estimate: (name, host) => durations.estimate(name, host, Boolean(command.dryRun)),
+        cachedTree: status === "running" ? runningTree() : undefined,
         failedLogs,
         failedDrvContexts,
         frontier,
@@ -133,16 +158,21 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
     state: run.state,
     details: () => latest,
     inputsOf: (drv) => graph.inputsOf(drv),
+    graphVersion: () => graph.version,
     estimate: (name, host) => durations.estimate(name, host, Boolean(command.dryRun)),
   };
 
   let lastUpdate = 0;
+  let requestedBuilds = 0;
   const timer = setInterval(() => {
     const now = Date.now();
     if (!dirty && now - lastUpdate < TIMER_INTERVAL_MS) return;
     dirty = false;
     lastUpdate = now;
-    graph.request(run.state.builds.keys());
+    if (run.state.builds.size !== requestedBuilds) {
+      requestedBuilds = run.state.builds.size;
+      graph.request(run.state.builds.keys());
+    }
     latest = current("running");
     options.onTick(latest);
   }, UPDATE_INTERVAL_MS);

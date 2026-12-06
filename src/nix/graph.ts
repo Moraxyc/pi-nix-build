@@ -74,9 +74,12 @@ export class DependencyGraph {
   private readonly inputs = new Map<string, string[]>();
   private readonly requested = new Set<string>();
   private readonly queue: string[] = [];
+  private queueHead = 0;
   private readonly idleWaiters: (() => void)[] = [];
   private reading = 0;
   private readonly onLoad: () => void;
+  /** Incremented whenever a new `.drv` input list finishes loading. */
+  version = 0;
 
   constructor(onLoad: () => void) {
     this.onLoad = onLoad;
@@ -95,7 +98,7 @@ export class DependencyGraph {
   /** Requests `drvs` and resolves once every queued `.drv` read has settled. */
   load(drvs: Iterable<string>): Promise<void> {
     this.request(drvs);
-    if (this.reading === 0 && this.queue.length === 0) return Promise.resolve();
+    if (this.reading === 0 && this.queueHead >= this.queue.length) return Promise.resolve();
     return new Promise((resolve) => this.idleWaiters.push(resolve));
   }
 
@@ -104,18 +107,23 @@ export class DependencyGraph {
   }
 
   private pump(): void {
-    while (this.reading < READ_CONCURRENCY && this.queue.length > 0) {
-      const drv = this.queue.shift() as string;
+    while (this.reading < READ_CONCURRENCY && this.queueHead < this.queue.length) {
+      const drv = this.queue[this.queueHead++];
       this.reading++;
       readDrvInputPaths(drv)
         .then((inputs) => {
-          if (inputs !== undefined) this.inputs.set(drv, inputs);
+          if (inputs !== undefined) {
+            this.inputs.set(drv, inputs);
+            this.version++;
+          }
         })
         .finally(() => {
           this.reading--;
           this.onLoad();
           this.pump();
-          if (this.reading === 0 && this.queue.length === 0) {
+          if (this.reading === 0 && this.queueHead >= this.queue.length) {
+            this.queue.length = 0;
+            this.queueHead = 0;
             while (this.idleWaiters.length > 0) this.idleWaiters.shift()?.();
           }
         });

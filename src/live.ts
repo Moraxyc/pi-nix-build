@@ -11,6 +11,7 @@ export interface LiveRun {
   /** Latest snapshot: running, or final once the build ended. */
   details(): BuildDetails;
   inputsOf(drv: string): readonly string[] | undefined;
+  graphVersion?(): number;
   estimate(name: string, host: string | undefined): number | undefined;
 }
 

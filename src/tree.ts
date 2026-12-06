@@ -69,10 +69,13 @@ export function pruneForest(roots: readonly TreeNode[], maxRows: number): Pruned
     return { rows, omittedRoots: roots.length - shownCount };
   }
 
-  const height = forestDepth(roots);
+  const perDepth: number[] = [];
+  countByDepth(roots, perDepth, 0);
   let chosenDepth = 0;
-  for (let depth = 0; depth <= height; depth++) {
-    if (countAtDepth(roots, depth) <= maxRows) chosenDepth = depth;
+  let cumulative = 0;
+  for (let depth = 0; depth < perDepth.length; depth++) {
+    cumulative += perDepth[depth];
+    if (cumulative <= maxRows) chosenDepth = depth;
     else break;
   }
 
@@ -99,23 +102,12 @@ export function pruneForest(roots: readonly TreeNode[], maxRows: number): Pruned
   return { rows, omittedRoots: 0 };
 }
 
-function forestDepth(nodes: readonly TreeNode[]): number {
-  let max = 0;
+function countByDepth(nodes: readonly TreeNode[], counts: number[], depth: number): void {
+  if (nodes.length === 0) return;
+  counts[depth] = (counts[depth] ?? 0) + nodes.length;
   for (const node of nodes) {
-    if (node.children.length > 0) {
-      max = Math.max(max, 1 + forestDepth(node.children));
-    }
+    if (node.children.length > 0) countByDepth(node.children, counts, depth + 1);
   }
-  return max;
-}
-
-function countAtDepth(nodes: readonly TreeNode[], maxDepth: number, depth = 0): number {
-  let count = 0;
-  for (const node of nodes) {
-    count++;
-    if (depth < maxDepth) count += countAtDepth(node.children, maxDepth, depth + 1);
-  }
-  return count;
 }
 
 function collectDescendants(root: TreeNode): string[] {

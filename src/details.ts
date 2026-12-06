@@ -159,6 +159,7 @@ export function snapshot(
   {
     inputsOf = () => undefined,
     estimate = () => undefined,
+    cachedTree,
     failedLogs,
     failedDrvContexts,
     frontier,
@@ -166,6 +167,7 @@ export function snapshot(
   }: {
     inputsOf?: (drv: string) => readonly string[] | undefined;
     estimate?: (name: string, host: string | undefined) => number | undefined;
+    cachedTree?: { tree: TreeNode[]; inTree: ReadonlySet<string> };
     failedLogs?: ReadonlyMap<string, FailedLog>;
     failedDrvContexts?: ReadonlyMap<string, DrvContext>;
     frontier?: RebuildFrontier;
@@ -175,22 +177,30 @@ export function snapshot(
   const finished = base.status !== "running";
   const dryRunDone = finished && Boolean(base.dryRun) && base.status === "succeeded";
   const active = (status: Status) => status === "running" || status === "failed";
-  const tree =
-    finished && !dryRunDone
-      ? undefined
-      : dependencyForest([...state.builds.keys()], inputsOf, (drv) =>
-          dryRunDone
-            ? (state.builds.get(drv)?.status ?? "planned") === "planned"
-            : active(state.builds.get(drv)?.status ?? "planned"),
-        );
-  const inTree = new Set<string>();
-  const collect = (nodes: TreeNode[]) => {
-    for (const node of nodes) {
-      inTree.add(node.drv);
-      collect(node.children);
-    }
-  };
-  collect(tree ?? []);
+  let tree: TreeNode[] | undefined;
+  let inTree: ReadonlySet<string>;
+  if (finished && !dryRunDone) {
+    tree = undefined;
+    inTree = new Set();
+  } else if (cachedTree) {
+    tree = cachedTree.tree;
+    inTree = cachedTree.inTree;
+  } else {
+    tree = dependencyForest([...state.builds.keys()], inputsOf, (drv) =>
+      dryRunDone
+        ? (state.builds.get(drv)?.status ?? "planned") === "planned"
+        : active(state.builds.get(drv)?.status ?? "planned"),
+    );
+    const seen = new Set<string>();
+    const collect = (nodes: TreeNode[]) => {
+      for (const node of nodes) {
+        seen.add(node.drv);
+        collect(node.children);
+      }
+    };
+    collect(tree);
+    inTree = seen;
+  }
   const counts: Counts = {
     builds: emptyCounts(),
     downloads: emptyCounts(),
