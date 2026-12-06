@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -10,8 +10,12 @@ import { type Build, BuildState } from "./nix/state.ts";
 
 /** Nix stops builds and closes daemon connections on SIGINT; SIGKILL only if it hangs. */
 const KILL_GRACE_MS = 5_000;
+/** Prune temp logs older than 7 days once per process so /tmp (often tmpfs) does not fill up. */
+const LOG_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Compact nlohmann::json suffix on Nix `result` records, used to skip non-target log lines before JSON.parse. */
 const COMPACT_RESULT_TAIL = /,"id":(\d+),"type":(\d+)\}$/;
+
+let prunedTempLogs = false;
 
 export interface NixRun {
   /** Full argument list, including the logging flags added here. */
@@ -41,11 +45,15 @@ export async function runNix(options: {
   /** Called with every builder log line as it arrives, before `Build.log` trims its tail. */
   onLog?: (build: Build, line: string) => void;
   /** Called after each batch of applied events. */
-  onChange: () => void;
+  onChange: (now: number) => void;
 }): Promise<NixRun> {
   const args = [...options.args, "--log-format", "internal-json", "-v"];
   const logDir = join(tmpdir(), "pi-nix-build");
   await mkdir(logDir, { recursive: true });
+  if (!prunedTempLogs) {
+    prunedTempLogs = true;
+    void pruneStaleLogs(logDir);
+  }
   const logFile = join(logDir, `${Date.now()}-${process.pid}.log`);
   const log = createWriteStream(logFile);
   const state = new BuildState();
@@ -84,10 +92,11 @@ export async function runNix(options: {
   const lines = createInterface({ input: child.stderr, crlfDelay: Number.POSITIVE_INFINITY });
   lines.on("line", (line) => {
     log.write(`${line}\n`);
+    const now = Date.now();
     const event = parseLine(line);
-    if (event) state.apply(event, Date.now());
+    if (event) state.apply(event, now);
     else if (line.trim()) plainStderr.push(line);
-    options.onChange();
+    options.onChange(now);
   });
 
   const done = new Promise<NixExit>((resolve, reject) => {
@@ -199,4 +208,24 @@ export async function writePlainLog(file: string, lines: readonly string[]): Pro
   // changing a copy that nothing reads back.
   await rm(file, { force: true });
   await writeFile(file, lines.map((line) => `${line}\n`).join(""), { mode: 0o444 });
+}
+
+async function pruneStaleLogs(logDir: string): Promise<void> {
+  try {
+    const cutoff = Date.now() - LOG_MAX_AGE_MS;
+    const entries = await readdir(logDir);
+    await Promise.all(
+      entries.map(async (entry) => {
+        const file = join(logDir, entry);
+        try {
+          const info = await stat(file);
+          if (info.isFile() && info.mtimeMs < cutoff) await rm(file, { force: true });
+        } catch {
+          // Concurrent removal or unreadable entry; skip.
+        }
+      }),
+    );
+  } catch {
+    // Best-effort cleanup only.
+  }
 }

@@ -17,6 +17,8 @@ import { type Attention, describeWatch, type Fired, runningLines, WatchSet } fro
 export const JOB_MESSAGE = "nix-job";
 /** How long a stop may take before pi-processes reports it as timed out. */
 const STOP_TIMEOUT_MS = 10_000;
+/** Cap on finished jobs kept in memory for `nix_jobs list/status/drv`. */
+const MAX_FINISHED_JOBS = 50;
 
 export interface JobMessageDetails {
   job: string;
@@ -81,6 +83,7 @@ export class JobManager {
     const ui = ctx.hasUI ? ctx.ui : undefined;
     const controller = new AbortController();
     const statuses = new Map<string, Status>();
+    let lastTransitionVersion = -1;
     let job: Job | undefined;
     let adopted: AdoptedProcess | undefined;
     // In the pi-processes log a build's status line comes before its first log line.
@@ -106,7 +109,11 @@ export class JobManager {
       },
       onTick: (details) => {
         if (!job) return;
-        logTransitions(job.run.live.state.builds.values());
+        const { state } = job.run.live;
+        if (adopted && state.structureVersion !== lastTransitionVersion) {
+          lastTransitionVersion = state.structureVersion;
+          logTransitions(state.builds.values());
+        }
         this.tick(job, details, ui);
       },
     });
@@ -245,8 +252,23 @@ export class JobManager {
     } else {
       await this.deliver(job, attention, sections, result.isError);
     }
-    job.result = result;
+    // Drop raw stdout once finished so large outputs are not retained in the job list.
+    job.result = result.stdout ? { ...result, stdout: "" } : result;
+    this.pruneFinished();
     return result;
+  }
+
+  private pruneFinished(): void {
+    let finished = 0;
+    for (const job of this.jobs.values()) {
+      if (job.result) finished++;
+    }
+    if (finished <= MAX_FINISHED_JOBS) return;
+    for (const [id, job] of this.jobs) {
+      if (!job.result) continue;
+      this.jobs.delete(id);
+      if (--finished <= MAX_FINISHED_JOBS) break;
+    }
   }
 
   private async deliver(

@@ -72,6 +72,8 @@ interface Armed {
   spent: boolean;
   /** drv_failed and drv_built: builds already reported. */
   reported: Set<string>;
+  /** Last `BuildState.structureVersion` checked for `drv_*` watches. */
+  lastStructureVersion: number;
   nextAt: number;
   /** stalled: the activity time it last fired for. */
   stalledAt?: number;
@@ -175,6 +177,7 @@ function arm(watch: Watch, now: number): Armed {
     addedAt: now,
     spent: false,
     reported: new Set(),
+    lastStructureVersion: -1,
     nextAt: now + (watch.minutes ?? 0) * MINUTE_MS,
     pending: [],
     pendingTotal: 0,
@@ -193,12 +196,16 @@ function check(
   switch (watch.event) {
     case "drv_failed":
     case "drv_built": {
+      if (!final && armed.lastStructureVersion === state.structureVersion) return undefined;
+      armed.lastStructureVersion = state.structureVersion;
       const wanted = watch.event === "drv_failed" ? "failed" : "done";
-      const builds = [...state.builds.values()].filter(
-        (build) =>
-          build.status === wanted && !armed.reported.has(build.drv) && armed.test(build.name),
-      );
-      for (const build of builds) armed.reported.add(build.drv);
+      const builds: Build[] = [];
+      for (const build of state.builds.values()) {
+        if (build.status === wanted && !armed.reported.has(build.drv) && armed.test(build.name)) {
+          armed.reported.add(build.drv);
+          builds.push(build);
+        }
+      }
       if (builds.length === 0) return undefined;
       // At the end the finished summary follows with the counts and each failed build's log.
       if (final) return builds.map((build) => buildLine(build)).join("\n");

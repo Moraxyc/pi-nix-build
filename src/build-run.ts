@@ -92,9 +92,9 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
     signal: options.signal,
     detached: options.detached,
     onLog: options.onLog,
-    onChange: () => {
+    onChange: (now) => {
       dirty = true;
-      lastActivity = Date.now();
+      lastActivity = now;
     },
   });
   let runningTreeCache: { key: string; tree: TreeNode[]; inTree: Set<string> } | undefined;
