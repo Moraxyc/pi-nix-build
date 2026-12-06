@@ -253,13 +253,17 @@ function finishedBuilds(state: BuildState): Sample[] {
   return samples;
 }
 
-export function progressText(details: BuildDetails): string {
+/** One line of progress for the model: tool updates, job status, and watch events. */
+export function progressLine(details: BuildDetails): string {
   const { builds, downloads } = details.counts;
   const buildTotal = total(builds);
-  if (buildTotal === 0 && downloads.running === 0) {
-    return `evaluating (${details.evaluation.files} files)`;
+  if (buildTotal === 0 && downloads.running === 0 && downloads.done === 0) {
+    return `Evaluating (${details.evaluation.files} files).`;
   }
-  return `${builds.done}/${buildTotal} built, ${builds.running} running, ${downloads.done} fetched`;
+  const parts = [`${builds.done}/${buildTotal} built`, `${builds.running} running`];
+  if (builds.failed > 0) parts.push(`${builds.failed} failed`);
+  parts.push(`${downloads.done} fetched`);
+  return `Progress: ${parts.join(", ")}.`;
 }
 
 /**

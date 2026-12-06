@@ -6,7 +6,7 @@ import {
   truncateLine,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { type FinishedBuild, progressText, startCommand } from "../build-run.ts";
+import { type FinishedBuild, progressLine, startCommand } from "../build-run.ts";
 import { TOOL_NAMES } from "../command.ts";
 import { type BuildDetails, total } from "../details.ts";
 import { formatDuration } from "../format.ts";
@@ -46,7 +46,7 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: Se
         onTick: (details) => {
           showWidget ||= details.fetches.length > 0 || hasWork(details);
           if (showWidget && ctx.hasUI) progress.update(ctx.ui, toolCallId, run.live);
-          onUpdate?.({ content: [{ type: "text", text: progressText(details) }], details });
+          onUpdate?.({ content: [{ type: "text", text: progressLine(details) }], details });
         },
       });
       try {

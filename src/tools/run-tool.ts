@@ -6,7 +6,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { type Component, Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
-import { progressText, startCommand } from "../build-run.ts";
+import { progressLine, startCommand } from "../build-run.ts";
 import { BACKGROUND_PARAM, type BuildCommand } from "../command.ts";
 import type { BuildDetails } from "../details.ts";
 import { singleLine } from "../format.ts";
@@ -61,7 +61,7 @@ export async function executeNixCommand(
     runs,
     onTick: (details) => {
       if (ctx.hasUI) progress.update(ctx.ui, toolCallId, run.live);
-      onUpdate?.({ content: [{ type: "text", text: progressText(details) }], details });
+      onUpdate?.({ content: [{ type: "text", text: progressLine(details) }], details });
     },
   });
   try {

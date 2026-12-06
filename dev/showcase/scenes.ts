@@ -1,6 +1,6 @@
 // The README animations: what the user asks, what Nix reports and when, and which keys are pressed.
 
-import { progressText } from "../../src/build-run.ts";
+import { progressLine } from "../../src/build-run.ts";
 import { STDENV_PHASES } from "../../src/nix/state.ts";
 import { FakeNixRun, storePath } from "./nix.ts";
 import { clock, type Screen } from "./screen.ts";
@@ -56,12 +56,12 @@ function nixBuild(screen: Screen, run: FakeNixRun) {
       if (!running) return;
       const details = live.details();
       screen.widget.update(screen.ui, call.id, live);
-      call.update(progressText(details), details, true);
+      call.update(progressLine(details), details, true);
     },
     finish(status: "succeeded" | "failed", outputs: string[] = []) {
       running = false;
       const details = run.finish(status, outputs);
-      call.update(progressText(details), details, false, status === "failed");
+      call.update(progressLine(details), details, false, status === "failed");
       screen.widget.remove(call.id);
     },
   };

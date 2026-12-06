@@ -3,7 +3,7 @@ import type {
   ExtensionContext,
   ExtensionUIContext,
 } from "@earendil-works/pi-coding-agent";
-import { type BuildRun, type FinishedBuild, startCommand } from "../build-run.ts";
+import { type BuildRun, type FinishedBuild, progressLine, startCommand } from "../build-run.ts";
 import type { BuildCommand } from "../command.ts";
 import type { BuildDetails } from "../details.ts";
 import { formatDuration, formatPeer } from "../format.ts";
@@ -12,14 +12,7 @@ import type { SessionDrvTracker } from "../nix/drv-session.ts";
 import type { Build, Status } from "../nix/state.ts";
 import type { SessionRuns } from "../runs.ts";
 import { AdoptedProcess } from "./processes.ts";
-import {
-  type Attention,
-  describeWatch,
-  type Fired,
-  progressLine,
-  runningLines,
-  WatchSet,
-} from "./watches.ts";
+import { type Attention, describeWatch, type Fired, runningLines, WatchSet } from "./watches.ts";
 
 export const JOB_MESSAGE = "nix-job";
 /** How long a stop may take before pi-processes reports it as timed out. */

@@ -1,4 +1,5 @@
 import { type Static, Type } from "typebox";
+import { progressLine } from "../build-run.ts";
 import { type BuildDetails, total } from "../details.ts";
 import { formatDuration, formatPeer } from "../format.ts";
 import { excerptLog, excerptSummary } from "../nix/excerpt.ts";
@@ -285,18 +286,6 @@ function builtReport(build: Build): string {
       : "";
   const host = build.host ? ` on ${formatPeer(build.host)}` : "";
   return `Built ${build.name}${took}${host}.`;
-}
-
-export function progressLine(details: BuildDetails): string {
-  const { builds, downloads } = details.counts;
-  const buildTotal = total(builds);
-  if (buildTotal === 0 && downloads.running === 0 && downloads.done === 0) {
-    return `Evaluating (${details.evaluation.files} files).`;
-  }
-  const parts = [`${builds.done}/${buildTotal} built`, `${builds.running} running`];
-  if (builds.failed > 0) parts.push(`${builds.failed} failed`);
-  parts.push(`${downloads.done} fetched`);
-  return `Progress: ${parts.join(", ")}.`;
 }
 
 export function runningLines(details: BuildDetails, now: number): string {
