@@ -43,7 +43,7 @@ const NAME_ROOM = 32;
 type Viewer = "pager" | "editor";
 type ViewMode = "tree" | "summary" | "help";
 /** What a click on a footer button or the log's position hint does. */
-type Action = "tab" | "open" | "help" | "back" | "close" | "follow";
+type Action = "tab" | "open" | "help" | "back" | "close" | "follow" | "filter";
 
 interface Region {
   row: number;
@@ -83,6 +83,8 @@ export class DetailView implements Component {
   private view: ViewMode = "tree";
   private beforeHelp: "tree" | "summary" = "tree";
   private selected: string | undefined;
+  /** Shows only running and failed builds and the dependents leading to them. */
+  private onlyActive = false;
   /** Log lines hidden below the visible ones; 0 follows the end. */
   private logScroll = 0;
   /** Log length at the last render, to keep a scrolled view in place while lines arrive. */
@@ -212,6 +214,8 @@ export class DetailView implements Component {
       ` ${theme.bold("Keys")}`,
       row("↑ / ↓, k / j", "Select derivation (tree) or scroll (summary)"),
       row("← / →, h / l", "Scroll dependency tree sideways"),
+      row("[ / ]", "Jump to previous or next running or failed build"),
+      row("f", "Show only running and failed builds"),
       row("PgUp / PgDn", "Scroll log or summary by one page"),
       row("g / Home, G / End", "Jump to top or bottom (resumes log follow)"),
       row("Tab", "Switch between dependency tree and timing summary"),
@@ -230,17 +234,17 @@ export class DetailView implements Component {
     return this.finishFrame(lines, height, width);
   }
 
-  /** Command, status, and a rule; `view` names a view other than the tree. */
+  /** Command, status, and a rule; `label` names a view other than the full tree. */
   private heading(
     details: ReturnType<LiveRun["details"]>,
     now: number,
     width: number,
-    view?: ViewMode,
+    label = this.onlyActive ? "running · failed" : undefined,
   ): string[] {
     const theme = this.theme;
     const title = theme.fg("toolTitle", theme.bold(this.run.command));
     return [
-      view ? `${title}  ${theme.fg("accent", `[${view}]`)}` : title,
+      label ? `${title}  ${theme.fg("accent", `[${label}]`)}` : title,
       details.status === "running" ? statusLine(details, now, theme) : finishedLine(details, theme),
       theme.fg("borderMuted", "─".repeat(width)),
     ];
@@ -271,6 +275,7 @@ export class DetailView implements Component {
     else if (action === "tab") this.toggleSummary();
     else if (action === "help") this.openHelp();
     else if (action === "follow") this.logScroll = 0;
+    else if (action === "filter") this.onlyActive = !this.onlyActive;
     else void this.openLog("pager");
   }
 
@@ -318,6 +323,8 @@ export class DetailView implements Component {
     else if (kb.matches(data, "tui.select.down") || data === "j") this.move(1);
     else if (kb.matches(data, "tui.select.pageUp")) this.scrollLog(this.logPane.height - 2);
     else if (kb.matches(data, "tui.select.pageDown")) this.scrollLog(-(this.logPane.height - 2));
+    else if (data === "[" || data === "]") this.jumpActive(data === "]" ? 1 : -1);
+    else if (data === "f") this.act("filter");
     else if (matchesKey(data, "left") || data === "h") this.panTree(-PAN_COLUMNS);
     else if (matchesKey(data, "right") || data === "l") this.panTree(PAN_COLUMNS);
     else if (matchesKey(data, "end") || data === "G") this.logScroll = 0;
@@ -400,6 +407,7 @@ export class DetailView implements Component {
               ["↑↓ select"],
               ["PgUp/Dn log"],
               ["Tab summary", "tab"],
+              ["f filter", "filter"],
               ["o/e open", "open"],
               ["? help", "help"],
               ["Esc close", "close"],
@@ -470,7 +478,7 @@ export class DetailView implements Component {
     const forest = dependencyForest(
       [...state.builds.keys()],
       (drv) => this.run.inputsOf(drv),
-      () => true,
+      this.onlyActive ? (drv) => isActive(state.builds.get(drv)) : () => true,
     );
     const lines: TreeLine[] = [];
     const border = (text: string) => this.theme.fg("borderMuted", text);
@@ -495,6 +503,9 @@ export class DetailView implements Component {
     walk(forest, " ", true);
     for (const transfer of this.run.details().transfers) {
       lines.push({ text: ` ${transferRow(transfer, this.theme)}`, indent: 1 });
+    }
+    if (lines.length === 0 && this.onlyActive) {
+      lines.push({ text: ` ${this.theme.fg("dim", "no running or failed builds")}`, indent: 1 });
     }
     return lines;
   }
@@ -642,6 +653,19 @@ export class DetailView implements Component {
     if (next?.drv) this.select(next.drv);
   }
 
+  /** Selects the nearest running or failed build after (or before) the selection, wrapping around. */
+  private jumpActive(step: 1 | -1): void {
+    const { builds } = this.run.state;
+    const index = this.rows.findIndex((row) => row.drv === this.selected);
+    const active = this.rows
+      .map((row, i) => ({ drv: row.drv, i }))
+      .filter((row) => row.drv && isActive(builds.get(row.drv)));
+    if (step < 0) active.reverse();
+    const next = active.find((row) => (row.i - index) * step > 0) ?? active[0];
+    if (next?.drv) this.select(next.drv);
+    else this.notice = "no running or failed builds";
+  }
+
   private select(drv: string): void {
     if (drv === this.selected) return;
     this.selected = drv;
@@ -668,6 +692,10 @@ function runInTerminal(command: string, file: string): Promise<string | undefine
       resolve(code === 0 ? undefined : `${command} exited with ${code ?? signal}`),
     );
   });
+}
+
+function isActive(build: Build | undefined): boolean {
+  return build?.status === "running" || build?.status === "failed";
 }
 
 function inside(pane: Pane, event: TuiMouseEvent): boolean {
