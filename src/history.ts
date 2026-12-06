@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { drvStem } from "./nix/store.ts";
 
 /** Durations kept per derivation name and builder, as rom does. */
 const RUNS_KEPT = 10;
@@ -27,11 +28,6 @@ function key(name: string, host: string | undefined): string {
   return `${name}@${host ?? "local"}`;
 }
 
-/** `hello-2.12.3` → `hello`, so a version bump still has an estimate. */
-function pname(name: string): string {
-  return name.replace(/-\d[^-]*(?:-.*)?$/, "");
-}
-
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted.length >> 1;
@@ -51,8 +47,8 @@ async function readHistory(file: string): Promise<HistoryFile> {
 export class DurationHistory {
   private readonly file: string;
   private durations: Record<string, number[]>;
-  /** Estimates by pname, for names without exact history. */
-  private byPname = new Map<string, number[]>();
+  /** Estimates by `drvStem`, so a version bump still has an estimate. */
+  private byStem = new Map<string, number[]>();
 
   private constructor(file: string, durations: Record<string, number[]>) {
     this.file = file;
@@ -67,7 +63,7 @@ export class DurationHistory {
   estimate(name: string, host: string | undefined, anyHost = false): number | undefined {
     const exact = this.durations[key(name, host)];
     if (exact?.length) return median(exact);
-    const similar = this.byPname.get(key(pname(name), host));
+    const similar = this.byStem.get(key(drvStem(name), host));
     if (similar?.length) return median(similar);
     if (!anyHost) return undefined;
     const prefix = `${name}@`;
@@ -75,8 +71,8 @@ export class DurationHistory {
       .filter(([entry]) => entry.startsWith(prefix))
       .flatMap(([, runs]) => runs);
     if (anyExact.length) return median(anyExact);
-    const base = `${pname(name)}@`;
-    const anySimilar = [...this.byPname.entries()]
+    const base = `${drvStem(name)}@`;
+    const anySimilar = [...this.byStem.entries()]
       .filter(([entry]) => entry.startsWith(base))
       .flatMap(([, runs]) => runs);
     return anySimilar.length ? median(anySimilar) : undefined;
@@ -100,11 +96,12 @@ export class DurationHistory {
   }
 
   private index(): void {
-    this.byPname = new Map();
+    this.byStem = new Map();
     for (const [entry, runs] of Object.entries(this.durations)) {
-      const at = entry.lastIndexOf("@");
-      const similar = key(pname(entry.slice(0, at)), entry.slice(at + 1));
-      this.byPname.set(similar, [...(this.byPname.get(similar) ?? []), ...runs]);
+      // Store names have no `@`; builder URIs such as `ssh-ng://user@host` can.
+      const at = entry.indexOf("@");
+      const similar = key(drvStem(entry.slice(0, at)), entry.slice(at + 1));
+      this.byStem.set(similar, [...(this.byStem.get(similar) ?? []), ...runs]);
     }
   }
 }
