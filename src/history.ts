@@ -5,6 +5,8 @@ import { drvStem } from "./nix/store.ts";
 
 /** Durations kept per derivation name and builder, as rom does. */
 const RUNS_KEPT = 10;
+/** Cap on distinct `<name>@<host>` keys kept on disk so the history file stays bounded. */
+const MAX_ENTRIES = 5_000;
 const FORMAT_VERSION = 1;
 
 interface HistoryFile {
@@ -44,16 +46,32 @@ async function readHistory(file: string): Promise<HistoryFile> {
   return { version: FORMAT_VERSION, durations: {} };
 }
 
+function appendRuns(map: Map<string, number[]>, k: string, runs: readonly number[]): void {
+  const list = map.get(k);
+  if (list) list.push(...runs);
+  else map.set(k, [...runs]);
+}
+
+function toMedians(groups: Map<string, number[]>): Map<string, number> {
+  const medians = new Map<string, number>();
+  for (const [k, runs] of groups) {
+    if (runs.length > 0) medians.set(k, median(runs));
+  }
+  return medians;
+}
+
 export class DurationHistory {
   private readonly file: string;
-  private durations: Record<string, number[]>;
-  /** Estimates by `drvStem`, so a version bump still has an estimate. */
-  private byStem = new Map<string, number[]>();
+  private exact = new Map<string, number>();
+  /** Medians by `drvStem@host`, so a version bump still has an estimate. */
+  private byStem = new Map<string, number>();
+  /** Medians across all builders, for dry-run estimates before a builder is chosen. */
+  private byNameAny = new Map<string, number>();
+  private byStemAny = new Map<string, number>();
 
   private constructor(file: string, durations: Record<string, number[]>) {
     this.file = file;
-    this.durations = durations;
-    this.index();
+    this.index(durations);
   }
 
   static async load(file = defaultHistoryFile()): Promise<DurationHistory> {
@@ -61,21 +79,13 @@ export class DurationHistory {
   }
 
   estimate(name: string, host: string | undefined, anyHost = false): number | undefined {
-    const exact = this.durations[key(name, host)];
-    if (exact?.length) return median(exact);
-    const similar = this.byStem.get(key(drvStem(name), host));
-    if (similar?.length) return median(similar);
+    const exact = this.exact.get(key(name, host));
+    if (exact !== undefined) return exact;
+    const stem = drvStem(name);
+    const similar = this.byStem.get(key(stem, host));
+    if (similar !== undefined) return similar;
     if (!anyHost) return undefined;
-    const prefix = `${name}@`;
-    const anyExact = Object.entries(this.durations)
-      .filter(([entry]) => entry.startsWith(prefix))
-      .flatMap(([, runs]) => runs);
-    if (anyExact.length) return median(anyExact);
-    const base = `${drvStem(name)}@`;
-    const anySimilar = [...this.byStem.entries()]
-      .filter(([entry]) => entry.startsWith(base))
-      .flatMap(([, runs]) => runs);
-    return anySimilar.length ? median(anySimilar) : undefined;
+    return this.byNameAny.get(name) ?? this.byStemAny.get(stem);
   }
 
   /** Merges with the file on disk first, so concurrent pi sessions do not drop each other's runs. */
@@ -84,24 +94,43 @@ export class DurationHistory {
     const { durations } = await readHistory(this.file);
     for (const sample of samples) {
       const entry = key(sample.name, sample.host);
-      const runs = [...(durations[entry] ?? []), Math.round(sample.ms)];
-      durations[entry] = runs.slice(-RUNS_KEPT);
+      const runs = [...(durations[entry] ?? []), Math.round(sample.ms)].slice(-RUNS_KEPT);
+      // Re-insert so recently built derivations stay at the tail for eviction.
+      delete durations[entry];
+      durations[entry] = runs;
     }
-    this.durations = durations;
-    this.index();
+    const keys = Object.keys(durations);
+    for (let i = 0; i < keys.length - MAX_ENTRIES; i++) {
+      delete durations[keys[i]];
+    }
+    this.index(durations);
     const temporary = `${this.file}.${process.pid}.tmp`;
     await mkdir(dirname(this.file), { recursive: true });
     await writeFile(temporary, JSON.stringify({ version: FORMAT_VERSION, durations }));
     await rename(temporary, this.file);
   }
 
-  private index(): void {
-    this.byStem = new Map();
-    for (const [entry, runs] of Object.entries(this.durations)) {
+  private index(durations: Record<string, number[]>): void {
+    const exact = new Map<string, number>();
+    const byStem = new Map<string, number[]>();
+    const byNameAny = new Map<string, number[]>();
+    const byStemAny = new Map<string, number[]>();
+    for (const [entry, runs] of Object.entries(durations)) {
+      if (runs.length === 0) continue;
       // Store names have no `@`; builder URIs such as `ssh-ng://user@host` can.
       const at = entry.indexOf("@");
-      const similar = key(drvStem(entry.slice(0, at)), entry.slice(at + 1));
-      this.byStem.set(similar, [...(this.byStem.get(similar) ?? []), ...runs]);
+      if (at < 0) continue;
+      const name = entry.slice(0, at);
+      const host = entry.slice(at + 1);
+      const stem = drvStem(name);
+      exact.set(entry, median(runs));
+      appendRuns(byStem, key(stem, host), runs);
+      appendRuns(byNameAny, name, runs);
+      appendRuns(byStemAny, stem, runs);
     }
+    this.exact = exact;
+    this.byStem = toMedians(byStem);
+    this.byNameAny = toMedians(byNameAny);
+    this.byStemAny = toMedians(byStemAny);
   }
 }
