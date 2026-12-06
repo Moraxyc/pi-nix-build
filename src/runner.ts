@@ -5,11 +5,13 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { NixProgram } from "./command.ts";
-import { parseLine } from "./nix/events.ts";
+import { ActivityType, parseLine, ResultType } from "./nix/events.ts";
 import { type Build, BuildState } from "./nix/state.ts";
 
 /** Nix stops builds and closes daemon connections on SIGINT; SIGKILL only if it hangs. */
 const KILL_GRACE_MS = 5_000;
+/** Compact nlohmann::json suffix on Nix `result` records, used to skip non-target log lines before JSON.parse. */
+const COMPACT_RESULT_TAIL = /,"id":(\d+),"type":(\d+)\}$/;
 
 export interface NixRun {
   /** Full argument list, including the logging flags added here. */
@@ -126,10 +128,49 @@ export async function readBuildLogs(
   state.onLog = (build, line) => {
     logs.get(build.drv)?.push(line);
   };
+  const targetActivities = new Set<string>();
   const input = createReadStream(logFile, { encoding: "utf8" });
   for await (const line of createInterface({ input, crlfDelay: Number.POSITIVE_INFINITY })) {
+    if (!line.startsWith("@nix ")) continue;
+    const tail = COMPACT_RESULT_TAIL.exec(line);
+    if (tail) {
+      const type = Number(tail[2]);
+      if (
+        (type !== ResultType.BuildLogLine && type !== ResultType.PostBuildLogLine) ||
+        !targetActivities.has(tail[1])
+      ) {
+        continue;
+      }
+    } else if (line.includes('"action":"msg"') && line.includes("evaluating file '")) {
+      continue;
+    }
     const event = parseLine(line);
-    if (event) state.apply(event, 0);
+    if (!event) continue;
+    switch (event.action) {
+      case "start":
+        if (event.type !== ActivityType.Build) break;
+        state.apply(event, 0);
+        {
+          const drv = state.activityDrv(event.id);
+          if (drv && logs.has(drv)) targetActivities.add(event.id);
+        }
+        break;
+      case "stop":
+        targetActivities.delete(event.id);
+        state.apply(event, 0);
+        break;
+      case "result":
+        if (
+          (event.type === ResultType.BuildLogLine || event.type === ResultType.PostBuildLogLine) &&
+          targetActivities.has(event.id)
+        ) {
+          state.apply(event, 0);
+        }
+        break;
+      case "msg":
+        state.apply(event, 0);
+        break;
+    }
   }
   return logs;
 }

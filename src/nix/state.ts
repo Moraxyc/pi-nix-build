@@ -25,6 +25,15 @@ const TAB_WIDTH = 8;
  * return kept (progress bars redraw with \r), tabs expanded, and other control characters dropped.
  */
 export function logLine(raw: string): string {
+  let clean = true;
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f || code === 0x9b) {
+      clean = false;
+      break;
+    }
+  }
+  if (clean) return raw;
   const text = stripVTControlCharacters(raw);
   const shown = text.slice(text.lastIndexOf("\r") + 1);
   let line = "";
@@ -157,6 +166,13 @@ export class BuildState {
    * listed one. An unlisted drv is matched to a still planned build of the same name.
    */
   private readonly resolved = new Map<string, Build>();
+  private readonly plannedByName = new Map<string, Build[]>();
+
+  /** Derivation path bound to a running build activity, if any. */
+  activityDrv(id: ActivityId): string | undefined {
+    const ref = this.activities.get(id);
+    return ref?.kind === "build" ? ref.drv : undefined;
+  }
 
   apply(event: NixEvent, now: number): void {
     switch (event.action) {
@@ -342,14 +358,21 @@ export class BuildState {
     if (known) return known;
     const name = storeName(drv);
     if (!listed) {
-      for (const build of this.builds.values()) {
-        if (build.name !== name || build.status !== "planned") continue;
-        this.resolved.set(drv, build);
-        return build;
+      const candidates = this.plannedByName.get(name);
+      if (candidates) {
+        const match = candidates.find((candidate) => candidate.status === "planned");
+        if (match) {
+          this.resolved.set(drv, match);
+          return match;
+        }
+        this.plannedByName.delete(name);
       }
     }
     const build: Build = { drv, name, status: "planned", log: [], logLines: 0 };
     this.builds.set(drv, build);
+    const list = this.plannedByName.get(name);
+    if (list) list.push(build);
+    else this.plannedByName.set(name, [build]);
     return build;
   }
 
