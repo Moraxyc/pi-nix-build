@@ -2,7 +2,7 @@ import { type ParsedDrv, readDrvs } from "./drv.ts";
 import { diffDrvs, type MatchedPreviousDrv } from "./drv-diff.ts";
 import { addToGroup, dedupeDrvs, guidedWalkPreviousDrvs, matchFromTables } from "./drv-match.ts";
 import type { RebuildFrontier } from "./frontier.ts";
-import { readDrvInputPaths } from "./graph.ts";
+import { type InputPathsCache, readDrvInputPaths } from "./graph.ts";
 import { drvStem, storeName } from "./store.ts";
 
 const MAX_TRACKED_TARGETS = 200;
@@ -35,6 +35,13 @@ export class SessionDrvTracker {
   private readonly byStem = new Map<string, Set<string>>();
   private readonly parsedCache = new Map<string, ParsedDrv>();
   private readonly inputPathsCache = new Map<string, string[]>();
+
+  /** Session-scoped cache of immutable `.drv` `inputDrvs` shared with `DependencyGraph`. */
+  readonly drvInputCache: InputPathsCache = {
+    get: (drvPath) => this.inputPathsCache.get(drvPath),
+    set: (drvPath, inputs) =>
+      this.setLru(this.inputPathsCache, drvPath, inputs, MAX_CACHED_INPUT_PATHS),
+  };
 
   clear(): void {
     this.byTarget.clear();

@@ -55,11 +55,51 @@ export function topLevelDrvs(
   return graph.unique.filter((drv) => (graph.dependents.get(drv)?.length ?? 0) === 0);
 }
 
+export interface InputPathsCache {
+  get(drvPath: string): string[] | undefined;
+  set(drvPath: string, inputs: string[]): void;
+}
+
+/** Extracts the 2nd top-level `[...]` (`inputDrvs`) from ATerm `.drv` text, skipping `env`. */
+function extractInputDrvsSection(text: string): string {
+  let depth = 0;
+  let listIndex = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (inString) {
+      if (ch === 0x5c)
+        i++; // backslash escape
+      else if (ch === 0x22) inString = false; // "
+      continue;
+    }
+    if (ch === 0x22) {
+      inString = true;
+    } else if (ch === 0x5b) {
+      // [
+      if (depth === 0) {
+        listIndex++;
+        if (listIndex === 2) start = i;
+      }
+      depth++;
+    } else if (ch === 0x5d) {
+      // ]
+      depth--;
+      if (depth === 0 && listIndex === 2 && start >= 0) {
+        return text.slice(start, i + 1);
+      }
+    }
+  }
+  return text;
+}
+
 /** Reads `inputDrvs` paths straight from a local `.drv` file; returns `undefined` if unreadable. */
 export async function readDrvInputPaths(drvPath: string): Promise<string[] | undefined> {
   try {
     const text = await readFile(drvPath, "utf8");
-    return Array.from(text.matchAll(INPUT_DRV), (match) => match[1]);
+    const section = extractInputDrvsSection(text);
+    return Array.from(section.matchAll(INPUT_DRV), (match) => match[1]);
   } catch {
     return undefined;
   }
@@ -78,20 +118,31 @@ export class DependencyGraph {
   private readonly idleWaiters: (() => void)[] = [];
   private reading = 0;
   private readonly onLoad: () => void;
+  private readonly cache: InputPathsCache | undefined;
   /** Incremented whenever a new `.drv` input list finishes loading. */
   version = 0;
 
-  constructor(onLoad: () => void) {
+  constructor(onLoad: () => void, cache?: InputPathsCache) {
     this.onLoad = onLoad;
+    this.cache = cache;
   }
 
   /** Starts reading drvs not requested before; `onLoad` runs after each one. */
   request(drvs: Iterable<string>): void {
+    let hitCache = false;
     for (const drv of drvs) {
       if (this.requested.has(drv)) continue;
       this.requested.add(drv);
-      this.queue.push(drv);
+      const cached = this.cache?.get(drv);
+      if (cached !== undefined) {
+        this.inputs.set(drv, cached);
+        this.version++;
+        hitCache = true;
+      } else {
+        this.queue.push(drv);
+      }
     }
+    if (hitCache) this.onLoad();
     this.pump();
   }
 
@@ -114,6 +165,7 @@ export class DependencyGraph {
         .then((inputs) => {
           if (inputs !== undefined) {
             this.inputs.set(drv, inputs);
+            this.cache?.set(drv, inputs);
             this.version++;
           }
         })

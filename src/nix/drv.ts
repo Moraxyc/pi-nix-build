@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { access, constants } from "node:fs/promises";
 import { basename } from "node:path";
 import { promisify } from "node:util";
 import { dedupe, splitLines } from "../format.ts";
@@ -9,6 +10,7 @@ const execFileAsync = promisify(execFile);
 /** Guard against pathological multi-dozen-MB `nix derivation show` output. */
 const MAX_DRV_BYTES = 16 * 1024 * 1024;
 const NIX_DRV_TIMEOUT_MS = 10_000;
+const FALLBACK_CONCURRENCY = 4;
 const MAX_CONTEXT_INPUTS = 30;
 const MAX_CONTEXT_SCRIPT_LINES = 20;
 const MAX_CONTEXT_SCRIPT_CHARS = 1_200;
@@ -68,17 +70,34 @@ export async function readDrvs(drvPaths: readonly string[]): Promise<Map<string,
   const result = new Map<string, ParsedDrv>();
   if (unique.length === 0) return result;
 
+  // Filter out missing local .drv files first so one missing path does not break the whole batch.
+  let targets = unique;
+  if (unique.length > 1) {
+    const checked = await Promise.all(
+      unique.map((drvPath) =>
+        access(drvPath, constants.R_OK).then(
+          () => drvPath,
+          () => undefined,
+        ),
+      ),
+    );
+    const local = checked.filter((p): p is string => p !== undefined);
+    if (local.length > 0) targets = local;
+  }
+
   try {
-    const parsed = await runDerivationShow(unique);
+    const parsed = await runDerivationShow(targets);
     for (const [path, drv] of parsed) result.set(path, drv);
     return result;
   } catch {
-    if (unique.length === 1) return result;
+    if (targets.length === 1) return result;
   }
 
-  // One missing/remote drv fails the batch; retry individually so local ones still resolve.
-  await Promise.all(
-    unique.map(async (drvPath) => {
+  // Batch failed (e.g. corrupt .drv or >MAX_DRV_BYTES); retry individually with bounded concurrency.
+  let next = 0;
+  const worker = async () => {
+    while (next < targets.length) {
+      const drvPath = targets[next++];
       try {
         const parsed = await runDerivationShow([drvPath]);
         const drv = parsed.get(drvPath);
@@ -86,8 +105,9 @@ export async function readDrvs(drvPaths: readonly string[]): Promise<Map<string,
       } catch {
         // Unreadable or non-local `.drv`; omit context.
       }
-    }),
-  );
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(FALLBACK_CONCURRENCY, targets.length) }, worker));
   return result;
 }
 

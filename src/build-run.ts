@@ -84,7 +84,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
   let lastActivity = startedAt;
   const graph = new DependencyGraph(() => {
     dirty = true;
-  });
+  }, options.sessionDrvs?.drvInputCache);
   const run = await runNix({
     program: command.program,
     args: command.args,
