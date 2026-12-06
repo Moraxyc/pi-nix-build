@@ -141,7 +141,9 @@ export async function readBuildLogs(
   const input = createReadStream(logFile, { encoding: "utf8" });
   for await (const line of createInterface({ input, crlfDelay: Number.POSITIVE_INFINITY })) {
     if (!line.startsWith("@nix ")) continue;
-    const tail = COMPACT_RESULT_TAIL.exec(line);
+    const tail = line.startsWith('@nix {"action":"result",')
+      ? COMPACT_RESULT_TAIL.exec(line)
+      : null;
     if (tail) {
       const type = Number(tail[2]);
       if (
