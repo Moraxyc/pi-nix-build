@@ -66,7 +66,7 @@ export function formatDrvInspection(
   options: InspectDrvOptions = {},
 ): string {
   const attrs = collectDrvAttrs(drv);
-  if (options.pattern !== undefined && options.pattern !== null) {
+  if (options.pattern !== undefined) {
     return formatAttrSearch(attrs, drvPath, options);
   }
 

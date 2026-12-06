@@ -141,8 +141,7 @@ export class WatchSet {
 }
 
 export function describeWatch(watch: Watch): string {
-  const match = watch.match ?? undefined;
-  const minutes = watch.minutes ?? undefined;
+  const { match, minutes } = watch;
   const target =
     match === undefined ? "" : ` ${watch.regex ? "/" : '"'}${match}${watch.regex ? "/" : '"'}`;
   const detail =
@@ -153,8 +152,7 @@ export function describeWatch(watch: Watch): string {
 
 function arm(watch: Watch, now: number): Armed {
   const needs = (field: keyof Watch, events: readonly Watch["event"][]) => {
-    const value = watch[field] ?? undefined;
-    if (events.includes(watch.event) && value === undefined) {
+    if (events.includes(watch.event) && watch[field] === undefined) {
       throw new Error(`A ${watch.event} watch needs ${field}.`);
     }
   };
@@ -162,7 +160,7 @@ function arm(watch: Watch, now: number): Armed {
   needs("percent", ["progress"]);
   needs("match", ["log_match"]);
   let test: (text: string) => boolean = () => true;
-  const match = watch.match ?? undefined;
+  const { match } = watch;
   if (match !== undefined) {
     if (watch.regex) {
       const pattern = new RegExp(match);

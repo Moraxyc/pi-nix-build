@@ -42,8 +42,7 @@ export interface QueryResult {
 /** Filters or slices builder log lines with 1-based line numbers and byte-bounded output. */
 export function queryLines(lines: readonly string[], query: Omit<LogQuery, "drv">): QueryResult {
   const limit = query.limit ?? DEFAULT_LOG_LIMIT;
-  const offset = query.offset ?? undefined;
-  const pattern = query.pattern ?? undefined;
+  const { offset, pattern } = query;
   const total = lines.length;
   if (total === 0) return { summary: "0 lines", body: "" };
   if (offset !== undefined && offset > total) {
