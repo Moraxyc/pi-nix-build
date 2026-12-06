@@ -84,10 +84,6 @@ interface Armed {
 export class WatchSet {
   private armed: Armed[] = [];
 
-  constructor(watches: readonly Watch[], now: number) {
-    this.append(watches, now);
-  }
-
   get watches(): Watch[] {
     return this.armed.map((armed) => armed.watch);
   }

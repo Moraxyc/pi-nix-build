@@ -14,7 +14,7 @@ import {
 import { formatDuration, formatPeer, plural } from "./format.ts";
 import { DurationHistory, type Sample } from "./history.ts";
 import type { LiveRun } from "./live.ts";
-import { diagnoseErrors, formatHintLine } from "./nix/diagnostics.ts";
+import { formatHintLine } from "./nix/diagnostics.ts";
 import { type DrvContext, formatDrvContextText, readDrvContexts } from "./nix/drv.ts";
 import type { SessionDrvTracker } from "./nix/drv-session.ts";
 import { errorSignature, excerptLog, excerptSummary } from "./nix/excerpt.ts";
@@ -362,14 +362,7 @@ export function summarize(details: BuildDetails, plainStderr: string[]): string 
   } else if (!hasBuildFailures) {
     lines.push("", ...plainStderr);
   }
-  const hints =
-    details.hints ??
-    diagnoseErrors({
-      errors: details.errors,
-      plainStderr,
-      builds: details.builds,
-      hashMismatches: details.hashMismatches,
-    });
+  const hints = details.hints ?? [];
   if (hints.length > 0) {
     lines.push("", "Hints:", ...hints.map((item) => `- ${formatHintLine(item)}`));
   }

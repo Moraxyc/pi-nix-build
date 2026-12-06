@@ -165,11 +165,7 @@ export class DetailView implements Component {
 
     const tree = this.treeRows();
     const log = this.logRows();
-    const lines = [
-      theme.fg("toolTitle", theme.bold(this.run.command)),
-      details.status === "running" ? statusLine(details, now, theme) : finishedLine(details, theme),
-      theme.fg("borderMuted", "─".repeat(width)),
-    ];
+    const lines = this.heading(details, now, width);
     if (sideBySide) {
       const border = theme.fg(
         this.dragging || this.hovered === "divider" ? "accent" : "borderMuted",
@@ -191,14 +187,11 @@ export class DetailView implements Component {
     details: ReturnType<LiveRun["details"]>,
     now: number,
   ): string[] {
-    const theme = this.theme;
     this.summaryLines = this.summaryContent(details, now, width);
     const maxScroll = Math.max(0, this.summaryLines.length - this.bodyHeight);
     this.summaryScroll = Math.max(0, Math.min(this.summaryScroll, maxScroll));
     const lines = [
-      `${theme.fg("toolTitle", theme.bold(this.run.command))}  ${theme.fg("accent", "[summary]")}`,
-      details.status === "running" ? statusLine(details, now, theme) : finishedLine(details, theme),
-      theme.fg("borderMuted", "─".repeat(width)),
+      ...this.heading(details, now, width, "summary"),
       ...this.summaryLines.slice(this.summaryScroll, this.summaryScroll + this.bodyHeight),
     ];
     return this.finishFrame(lines, height, width);
@@ -214,9 +207,7 @@ export class DetailView implements Component {
     const row = (key: string, desc: string) =>
       `   ${theme.fg("accent", key.padEnd(20))}${theme.fg("text", desc)}`;
     const lines = [
-      `${theme.fg("toolTitle", theme.bold(this.run.command))}  ${theme.fg("accent", "[help]")}`,
-      details.status === "running" ? statusLine(details, now, theme) : finishedLine(details, theme),
-      theme.fg("borderMuted", "─".repeat(width)),
+      ...this.heading(details, now, width, "help"),
       "",
       ` ${theme.bold("Keys")}`,
       row("↑ / ↓, k / j", "Select derivation (tree) or scroll (summary)"),
@@ -237,6 +228,22 @@ export class DetailView implements Component {
       row("Click anywhere", "Leave this help"),
     ];
     return this.finishFrame(lines, height, width);
+  }
+
+  /** Command, status, and a rule; `view` names a view other than the tree. */
+  private heading(
+    details: ReturnType<LiveRun["details"]>,
+    now: number,
+    width: number,
+    view?: ViewMode,
+  ): string[] {
+    const theme = this.theme;
+    const title = theme.fg("toolTitle", theme.bold(this.run.command));
+    return [
+      view ? `${title}  ${theme.fg("accent", `[${view}]`)}` : title,
+      details.status === "running" ? statusLine(details, now, theme) : finishedLine(details, theme),
+      theme.fg("borderMuted", "─".repeat(width)),
+    ];
   }
 
   private finishFrame(lines: string[], height: number, width: number): string[] {

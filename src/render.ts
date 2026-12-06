@@ -463,16 +463,13 @@ function pushDiffChangeLines(
 }
 
 /** Formats rebuild frontier nodes and session `.drv` causal diffs as plain-text summary lines. */
-export function formatFrontierText(
-  frontier: RebuildFrontier | undefined,
-  maxShown = PLAIN_FRONTIER_NODES,
-): string[] {
+export function formatFrontierText(frontier: RebuildFrontier | undefined): string[] {
   if (!frontier || !hasNotableFrontier(frontier)) return [];
   const lines: string[] = [];
 
   if (frontier.cascadedCount === 0) {
     const diffed = frontier.nodes.filter((node) => node.diff !== undefined);
-    const shown = diffed.slice(0, maxShown);
+    const shown = diffed.slice(0, PLAIN_FRONTIER_NODES);
     lines.push("Drv diff vs previous run:");
     for (const node of shown) {
       const diff = node.diff;
@@ -497,7 +494,7 @@ export function formatFrontierText(
   lines.push(
     `Rebuild frontier (${plural(frontier.frontierCount, "root derivation")}; ${frontier.cascadedCount} ${othersWord} cascaded${partial}):`,
   );
-  const shown = frontier.nodes.slice(0, maxShown);
+  const shown = frontier.nodes.slice(0, PLAIN_FRONTIER_NODES);
   for (const node of shown) {
     const meta: string[] = [];
     if (node.cascadedCount > 0) meta.push(`cascades ${plural(node.cascadedCount, "derivation")}`);

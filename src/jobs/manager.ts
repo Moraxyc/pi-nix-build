@@ -18,19 +18,12 @@ import {
   type Fired,
   progressLine,
   runningLines,
-  type Watch,
   WatchSet,
 } from "./watches.ts";
 
 export const JOB_MESSAGE = "nix-job";
 /** How long a stop may take before pi-processes reports it as timed out. */
 const STOP_TIMEOUT_MS = 10_000;
-
-export interface JobNotify {
-  onSuccess?: Attention;
-  onFailure?: Attention;
-  watches?: Watch[];
-}
 
 export interface JobMessageDetails {
   job: string;
@@ -89,9 +82,8 @@ export class JobManager {
     this.runs = runs;
   }
 
-  async start(command: BuildCommand, notify: JobNotify, ctx: ExtensionContext): Promise<Job> {
-    // Checked before Nix starts, so a bad watch fails the call instead of the job.
-    const watches = new WatchSet(notify.watches ?? [], Date.now());
+  async start(command: BuildCommand, ctx: ExtensionContext): Promise<Job> {
+    const watches = new WatchSet();
     const id = `nix-${this.nextId++}`;
     const ui = ctx.hasUI ? ctx.ui : undefined;
     const controller = new AbortController();
@@ -138,8 +130,8 @@ export class JobManager {
       id,
       run,
       startedAt: Date.now(),
-      onSuccess: notify.onSuccess ?? "turn",
-      onFailure: notify.onFailure ?? "turn",
+      onSuccess: "turn",
+      onFailure: "turn",
       watches,
       adopted,
       ended: run.finished.then(

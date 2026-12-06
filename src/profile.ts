@@ -2,6 +2,8 @@ import { formatPeer, formatTiming } from "./format.ts";
 import type { Status } from "./nix/state.ts";
 
 export const DEFAULT_TOP_N = 10;
+/** Slowest builds named in the plain-text profile for the model. */
+const PLAIN_TOP_N = 5;
 
 export interface TimedBuildInput {
   drv: string;
@@ -215,9 +217,9 @@ function toPublic({ startedAt: _, finishedAt: __, ...rest }: Node): ProfiledBuil
 }
 
 /** Concise plain-text timing profile appended to tool output returned to the model. */
-export function formatProfileText(profile: BuildProfile, topN = 5): string[] {
+export function formatProfileText(profile: BuildProfile): string[] {
   const top = profile.topSlowest
-    .slice(0, topN)
+    .slice(0, PLAIN_TOP_N)
     .map(
       (b) =>
         `${b.name} (${formatTiming(b.durationMs)}${b.status === "failed" ? ", failed" : ""}, ${builderLabel(b.host)})`,

@@ -1,5 +1,5 @@
 import { type Static, Type } from "typebox";
-import type { BuildCommand } from "../command.ts";
+import { type BuildCommand, parseOutPaths } from "../command.ts";
 import { isLegacySource, legacySourceArgs, legacySourceParameters } from "./legacy-source.ts";
 
 export const buildParameters = Type.Object({
@@ -37,7 +37,7 @@ export function buildCommand(params: BuildParams): BuildCommand {
       title: "nix-build",
       shownArgs: [...source, ...dryArgs, ...extra],
       dryRun,
-      parseOutputs: (stdout) => stdout.split("\n").filter((line) => line.startsWith("/")),
+      parseOutputs: parseOutPaths,
     };
   }
 

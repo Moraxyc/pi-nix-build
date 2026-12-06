@@ -24,6 +24,11 @@ export interface BuildCommand {
   parseDrvPaths?(stdout: string): string[];
 }
 
+/** Store paths that `nix-build` or `--print-out-paths` print one per line. */
+export function parseOutPaths(stdout: string): string[] {
+  return stdout.split("\n").filter((line) => line.startsWith("/"));
+}
+
 /** One row: a multi-line `-E` expression would break the layout of every place it is shown. */
 export function displayCommand(command: BuildCommand): string {
   return singleLine([command.title, ...command.shownArgs].join(" "));

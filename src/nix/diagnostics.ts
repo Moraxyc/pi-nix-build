@@ -2,18 +2,55 @@ import { stripVTControlCharacters } from "node:util";
 import type { HashMismatch, Status } from "./state.ts";
 import { STORE_HASH, storeName } from "./store.ts";
 
-export type ErrorHintKind =
-  | "flake-untracked-file"
-  | "sandbox-network"
-  | "pure-eval"
-  | "daemon-connection"
-  | "remote-store"
-  | "store-lock"
-  | "ifd-disabled"
-  | "experimental-feature"
-  | "platform-mismatch"
-  | "unfree-package"
-  | "disk-full";
+/** Label and remediation for each kind of known failure. */
+const HINTS = {
+  "flake-untracked-file": {
+    label: "untracked flake file",
+    hint: "Git-backed flakes ignore untracked files; run `git add -N` if it exists locally.",
+  },
+  "sandbox-network": {
+    label: "sandbox network blocked",
+    hint: "Nix sandbox blocks network; vendor/fetch via FOD (or check host network if FOD).",
+  },
+  "pure-eval": {
+    label: "pure eval restriction",
+    hint: "Pure eval forbids host paths/NIX_PATH/unlocked fetches; use flake inputs or --impure.",
+  },
+  "daemon-connection": {
+    label: "nix-daemon connection",
+    hint: "Cannot reach nix-daemon; check that nix-daemon is running and socket permissions.",
+  },
+  "remote-store": {
+    label: "remote store connection",
+    hint: "Cannot reach remote Nix store/builder; check host, SSH config, and remote daemon.",
+  },
+  "store-lock": {
+    label: "store/database lock",
+    hint: "Store lock or SQLite DB error; check concurrent Nix processes, locks, or permissions.",
+  },
+  "ifd-disabled": {
+    label: "IFD disabled",
+    hint: "IFD is disabled; pass --option allow-import-from-derivation true or avoid eval builds.",
+  },
+  "experimental-feature": {
+    label: "experimental feature disabled",
+    hint: 'Enable it via extraArgs: ["--extra-experimental-features", "<feature>"] or nix.conf.',
+  },
+  "platform-mismatch": {
+    label: "platform or feature mismatch",
+    hint: "No builder matches system/features; configure remote builder/binfmt or check max-jobs.",
+  },
+  "unfree-package": {
+    label: "unfree package",
+    hint: "Unfree license rejected; set allowUnfree = true or NIXPKGS_ALLOW_UNFREE=1 --impure.",
+  },
+  "disk-full": {
+    label: "no space left",
+    hint: "Disk or build tmpfs full; free space (nix-collect-garbage) or check /tmp capacity.",
+  },
+} as const;
+
+export type ErrorHintKind = keyof typeof HINTS;
 
 export interface ErrorHint {
   kind: ErrorHintKind;
@@ -134,26 +171,21 @@ const SANDBOX_NETWORK_PATTERNS: readonly RegExp[] = [
   /\bcurl: \(6\)/,
 ];
 
-interface HintDraft {
-  label: string;
-  hint: string;
-  details: string[];
-}
-
 /**
  * Classifies known high-frequency Nix failure messages and builder logs into deduplicated
  * one-line root-cause hints.
  */
 export function diagnoseErrors(input: DiagnoseInput): ErrorHint[] {
-  const found = new Map<ErrorHintKind, HintDraft>();
-  const add = (kind: ErrorHintKind, label: string, hint: string, detail?: string) => {
-    let entry = found.get(kind);
-    if (!entry) {
-      entry = { label, hint, details: [] };
-      found.set(kind, entry);
+  /** Details of each kind found, in the order the kinds were first found. */
+  const found = new Map<ErrorHintKind, string[]>();
+  const add = (kind: ErrorHintKind, detail?: string) => {
+    let details = found.get(kind);
+    if (!details) {
+      details = [];
+      found.set(kind, details);
     }
     const clean = detail?.trim();
-    if (clean && !entry.details.includes(clean)) entry.details.push(clean);
+    if (clean && !details.includes(clean)) details.push(clean);
   };
 
   const inspectNixError = (raw: string) => {
@@ -165,148 +197,75 @@ export function diagnoseErrors(input: DiagnoseInput): ErrorHint[] {
       GIT_MISSING.exec(msg)?.[1] ??
       STORE_SOURCE_MISSING.exec(msg)?.[1];
     if (untracked) {
-      add(
-        "flake-untracked-file",
-        "untracked flake file",
-        "Git-backed flakes ignore untracked files; run `git add -N` if it exists locally.",
-        untracked,
-      );
+      add("flake-untracked-file", untracked);
     }
 
     for (const rule of PURE_EVAL_RULES) {
       const match = rule.exec(msg);
       if (!match) continue;
-      add(
-        "pure-eval",
-        "pure eval restriction",
-        "Pure eval forbids host paths/NIX_PATH/unlocked fetches; use flake inputs or --impure.",
-        match[1],
-      );
+      add("pure-eval", match[1]);
       break;
     }
 
     const socket = DAEMON_SOCKET.exec(msg)?.[1] ?? DAEMON_STATUS.exec(msg)?.[1];
     if (socket) {
-      add(
-        "daemon-connection",
-        "nix-daemon connection",
-        "Cannot reach nix-daemon; check that nix-daemon is running and socket permissions.",
-        socket,
-      );
+      add("daemon-connection", socket);
     } else if (DAEMON_PROTOCOL.test(msg)) {
-      add(
-        "daemon-connection",
-        "nix-daemon connection",
-        "Cannot reach nix-daemon; check that nix-daemon is running and socket permissions.",
-      );
+      add("daemon-connection");
     }
 
     const remoteUri = REMOTE_STORE_CONN.exec(msg)?.[1];
     if (remoteUri) {
       if (remoteUri === "daemon" || remoteUri.startsWith("unix://")) {
-        add(
-          "daemon-connection",
-          "nix-daemon connection",
-          "Cannot reach nix-daemon; check that nix-daemon is running and socket permissions.",
-          socket ? undefined : remoteUri,
-        );
+        add("daemon-connection", socket ? undefined : remoteUri);
       } else {
-        add(
-          "remote-store",
-          "remote store connection",
-          "Cannot reach remote Nix store/builder; check host, SSH config, and remote daemon.",
-          remoteUri,
-        );
+        add("remote-store", remoteUri);
       }
     }
 
     for (const rule of LOCK_RULES) {
       const match = rule.exec(msg);
       if (!match) continue;
-      add(
-        "store-lock",
-        "store/database lock",
-        "Store lock or SQLite DB error; check concurrent Nix processes, locks, or permissions.",
-        match[1],
-      );
+      add("store-lock", match[1]);
       break;
     }
 
     const ifd = IFD_DISABLED.exec(msg);
     if (ifd) {
-      add(
-        "ifd-disabled",
-        "IFD disabled",
-        "IFD is disabled; pass --option allow-import-from-derivation true or avoid eval builds.",
-        storeName(ifd[1].replace(/\^[^/]+$/, "")),
-      );
+      add("ifd-disabled", storeName(ifd[1].replace(/\^[^/]+$/, "")));
     }
 
     const feature = EXPERIMENTAL_FEATURE.exec(msg)?.[1];
     if (feature) {
-      add(
-        "experimental-feature",
-        "experimental feature disabled",
-        'Enable it via extraArgs: ["--extra-experimental-features", "<feature>"] or nix.conf.',
-        feature,
-      );
+      add("experimental-feature", feature);
     }
 
     const platformPair = PLATFORM_MISMATCH_SYSTEM.exec(msg) ?? PLATFORM_MISMATCH_LEGACY.exec(msg);
     if (platformPair) {
-      add(
-        "platform-mismatch",
-        "platform or feature mismatch",
-        "No builder matches system/features; configure remote builder/binfmt or check max-jobs.",
-        `${platformPair[1]} on ${platformPair[2]}`,
-      );
+      add("platform-mismatch", `${platformPair[1]} on ${platformPair[2]}`);
     } else if (PLATFORM_MISMATCH_FALLBACK.test(msg)) {
-      add(
-        "platform-mismatch",
-        "platform or feature mismatch",
-        "No builder matches system/features; configure remote builder/binfmt or check max-jobs.",
-      );
+      add("platform-mismatch");
     } else {
       const missingFeatures = MISSING_FEATURES.exec(msg);
       if (missingFeatures) {
         add(
           "platform-mismatch",
-          "platform or feature mismatch",
-          "No builder matches system/features; configure remote builder/binfmt or check max-jobs.",
           missingFeatures[1] ? `features: {${missingFeatures[1]}}` : undefined,
         );
       } else if (MISSING_FEATURES_FALLBACK.test(msg)) {
-        add(
-          "platform-mismatch",
-          "platform or feature mismatch",
-          "No builder matches system/features; configure remote builder/binfmt or check max-jobs.",
-        );
+        add("platform-mismatch");
       } else if (LOCAL_BUILDS_DISABLED.test(msg)) {
-        add(
-          "platform-mismatch",
-          "platform or feature mismatch",
-          "No builder matches system/features; configure remote builder/binfmt or check max-jobs.",
-          "max-jobs = 0",
-        );
+        add("platform-mismatch", "max-jobs = 0");
       }
     }
 
     const unfreePkg = UNFREE_PACKAGE.exec(msg)?.[1];
     if (unfreePkg || UNFREE_FALLBACK.test(msg)) {
-      add(
-        "unfree-package",
-        "unfree package",
-        "Unfree license rejected; set allowUnfree = true or NIXPKGS_ALLOW_UNFREE=1 --impure.",
-        unfreePkg,
-      );
+      add("unfree-package", unfreePkg);
     }
 
     if (DISK_FULL.test(msg)) {
-      add(
-        "disk-full",
-        "no space left",
-        "Disk or build tmpfs full; free space (nix-collect-garbage) or check /tmp capacity.",
-      );
+      add("disk-full");
     }
   };
 
@@ -330,33 +289,24 @@ export function diagnoseErrors(input: DiagnoseInput): ErrorHint[] {
         SANDBOX_NETWORK_PATTERNS.some((pattern) => pattern.test(line))
       ) {
         sawNetwork = true;
-        add(
-          "sandbox-network",
-          "sandbox network blocked",
-          "Nix sandbox blocks network; vendor/fetch via FOD (or check host network if FOD).",
-          build.name,
-        );
+        add("sandbox-network", build.name);
       }
       if (!sawDiskFull && DISK_FULL.test(line)) {
         sawDiskFull = true;
-        add(
-          "disk-full",
-          "no space left",
-          "Disk or build tmpfs full; free space (nix-collect-garbage) or check /tmp capacity.",
-          build.name,
-        );
+        add("disk-full", build.name);
       }
       if (sawNetwork && sawDiskFull) break;
     }
   }
 
-  return [...found.entries()].map(([kind, draft]) => {
-    const detail = formatDetails(draft.details);
+  return [...found.entries()].map(([kind, details]) => {
+    const { label } = HINTS[kind];
+    const detail = formatDetails(details);
     const hint =
-      kind === "experimental-feature" && draft.details.length === 1
-        ? `Enable it via extraArgs: ["--extra-experimental-features", "${draft.details[0]}"] or nix.conf.`
-        : draft.hint;
-    return detail ? { kind, label: draft.label, hint, detail } : { kind, label: draft.label, hint };
+      kind === "experimental-feature" && details.length === 1
+        ? `Enable it via extraArgs: ["--extra-experimental-features", "${details[0]}"] or nix.conf.`
+        : HINTS[kind].hint;
+    return detail ? { kind, label, hint, detail } : { kind, label, hint };
   });
 }
 

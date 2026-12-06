@@ -1,15 +1,9 @@
 import { dedupe } from "../format.ts";
-import type { DrvMatchKind } from "./drv-diff.ts";
+import type { MatchedPreviousDrv } from "./drv-diff.ts";
 import { drvStem, storeName } from "./store.ts";
 
 const MAX_GUIDED_WALK_DRVS = 200;
 const GUIDED_WALK_CONCURRENCY = 16;
-
-export interface MatchedPreviousDrv {
-  previousDrv: string;
-  previousName: string;
-  matchedBy: DrvMatchKind;
-}
 
 /**
  * Walks previous `.drv` dependency edges while staying inside the name/stem envelope of the

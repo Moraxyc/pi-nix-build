@@ -33,26 +33,24 @@ export interface DrvChange {
   summary: string;
 }
 
-export interface DrvDiff {
+/** The earlier `.drv` of this session that a changed derivation is compared with. */
+export interface MatchedPreviousDrv {
   previousDrv: string;
   previousName: string;
   matchedBy: DrvMatchKind;
+}
+
+export interface DrvDiff extends MatchedPreviousDrv {
   changes: DrvChange[];
   /** Number of additional changes omitted due to `MAX_DIFF_CHANGES`. */
   omitted?: number;
-}
-
-export interface DrvDiffMeta {
-  previousDrv: string;
-  previousName: string;
-  matchedBy: DrvMatchKind;
 }
 
 /**
  * Computes a minimal causal diff between two parsed derivations, suppressing output-path noise
  * and store-hash echoes in `env`/`builder`/`args` when already explained by input changes.
  */
-export function diffDrvs(oldDrv: ParsedDrv, newDrv: ParsedDrv, meta: DrvDiffMeta): DrvDiff {
+export function diffDrvs(oldDrv: ParsedDrv, newDrv: ParsedDrv, meta: MatchedPreviousDrv): DrvDiff {
   const structuralChanges: DrvChange[] = [];
   const inputSrcChanges = diffInputEntryLists(oldDrv.inputSrcs, newDrv.inputSrcs, "inputSrc");
   const inputDrvChanges = diffInputDrvs(oldDrv, newDrv);

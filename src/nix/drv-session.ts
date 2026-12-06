@@ -1,12 +1,6 @@
 import { type ParsedDrv, readDrvs } from "./drv.ts";
-import { diffDrvs } from "./drv-diff.ts";
-import {
-  addToGroup,
-  dedupeDrvs,
-  guidedWalkPreviousDrvs,
-  type MatchedPreviousDrv,
-  matchFromTables,
-} from "./drv-match.ts";
+import { diffDrvs, type MatchedPreviousDrv } from "./drv-diff.ts";
+import { addToGroup, dedupeDrvs, guidedWalkPreviousDrvs, matchFromTables } from "./drv-match.ts";
 import type { RebuildFrontier } from "./frontier.ts";
 import { readDrvInputPaths } from "./graph.ts";
 import { drvStem, storeName } from "./store.ts";
@@ -16,13 +10,6 @@ const MAX_TRACKED_NAMES = 4_000;
 const MAX_CACHED_PARSED_DRVS = 200;
 const MAX_CACHED_INPUT_PATHS = 2_000;
 const MAX_FRONTIER_DIFFS = 10;
-
-export type { MatchedPreviousDrv };
-
-export interface SessionDiffReaders {
-  readInputPaths?: (drvPath: string) => Promise<string[] | undefined>;
-  readParsedDrvs?: (drvPaths: readonly string[]) => Promise<Map<string, ParsedDrv>>;
-}
 
 export interface RecordRunInput {
   targetKey: string;
@@ -48,13 +35,6 @@ export class SessionDrvTracker {
   private readonly byStem = new Map<string, Set<string>>();
   private readonly parsedCache = new Map<string, ParsedDrv>();
   private readonly inputPathsCache = new Map<string, string[]>();
-  private readonly readInputPaths: (drvPath: string) => Promise<string[] | undefined>;
-  private readonly readParsedDrvs: (drvPaths: readonly string[]) => Promise<Map<string, ParsedDrv>>;
-
-  constructor(readers: SessionDiffReaders = {}) {
-    this.readInputPaths = readers.readInputPaths ?? readDrvInputPaths;
-    this.readParsedDrvs = readers.readParsedDrvs ?? readDrvs;
-  }
 
   clear(): void {
     this.byTarget.clear();
@@ -218,7 +198,7 @@ export class SessionDrvTracker {
   private async readCachedInputPaths(drvPath: string): Promise<string[] | undefined> {
     const cached = this.inputPathsCache.get(drvPath);
     if (cached !== undefined) return cached;
-    const loaded = await this.readInputPaths(drvPath);
+    const loaded = await readDrvInputPaths(drvPath);
     if (loaded !== undefined)
       this.setLru(this.inputPathsCache, drvPath, loaded, MAX_CACHED_INPUT_PATHS);
     return loaded;
@@ -233,7 +213,7 @@ export class SessionDrvTracker {
       else missing.push(drvPath);
     }
     if (missing.length > 0) {
-      const loaded = await this.readParsedDrvs(missing);
+      const loaded = await readDrvs(missing);
       for (const [drvPath, parsed] of loaded) {
         this.setLru(this.parsedCache, drvPath, parsed, MAX_CACHED_PARSED_DRVS);
         result.set(drvPath, parsed);

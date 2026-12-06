@@ -39,7 +39,7 @@ export async function executeNixCommand(
   runs?: SessionRuns,
 ): Promise<AgentToolResult<BuildDetails | undefined> & { isError?: boolean }> {
   if (params.background) {
-    const job = await jobs.start(command, {}, ctx);
+    const job = await jobs.start(command, ctx);
     return {
       content: [
         {

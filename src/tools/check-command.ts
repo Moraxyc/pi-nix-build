@@ -1,5 +1,5 @@
 import { type Static, Type } from "typebox";
-import type { BuildCommand } from "../command.ts";
+import { type BuildCommand, parseOutPaths } from "../command.ts";
 
 export const checkParameters = Type.Object({
   flake: Type.Optional(Type.String({ description: 'Default ".".' })),
@@ -26,6 +26,6 @@ export function checkCommand(params: CheckParams): BuildCommand {
     args: ["flake", "check", flake, ...flags, ...link, ...extra],
     title: "nix flake check",
     shownArgs: [flake, ...flags, ...extra],
-    parseOutputs: (stdout) => stdout.split("\n").filter((line) => line.startsWith("/")),
+    parseOutputs: parseOutPaths,
   };
 }
