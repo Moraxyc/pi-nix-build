@@ -19,9 +19,37 @@ export interface BuildCommand {
   /** Arguments as the user would type them, without output and logging flags. */
   shownArgs: string[];
   dryRun?: boolean;
+  /** Variables added to the inherited environment, see `withEnv`. */
+  env?: Record<string, string>;
   parseOutputs(stdout: string): string[];
   /** Optional target `.drv` paths parsed from stdout (e.g. `nix build --json`). */
   parseDrvPaths?(stdout: string): string[];
+}
+
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+
+/**
+ * Adds `NAME=value` variables, shown before the title like a shell prefix. Flake commands evaluate
+ * purely and ignore the environment, so `nix` also gets `--impure`.
+ */
+export function withEnv(command: BuildCommand, env: readonly string[] | undefined): BuildCommand {
+  if (!env?.length) return command;
+  const invalid = env.find((entry) => !ENV_ASSIGNMENT.test(entry));
+  if (invalid !== undefined) throw new Error(`env entries must be NAME=value, got "${invalid}".`);
+  const impure =
+    command.program === "nix" && !command.args.includes("--impure") ? ["--impure"] : [];
+  return {
+    ...command,
+    env: Object.fromEntries(
+      env.map((entry) => {
+        const eq = entry.indexOf("=");
+        return [entry.slice(0, eq), entry.slice(eq + 1)];
+      }),
+    ),
+    args: [...command.args, ...impure],
+    title: [...env, command.title].join(" "),
+    shownArgs: [...command.shownArgs, ...impure],
+  };
 }
 
 /** Store paths that `nix-build` or `--print-out-paths` print one per line. */

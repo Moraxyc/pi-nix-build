@@ -30,6 +30,7 @@
 - **全屏详情视图**：在构建过程中或结束后查看所有推导（derivation）及其日志。
 - **Flake 与传统模式**：同时支持 `nix build`（Flake 目标）、`nix-build`（文件、表达式及属性路径）与 `nix flake check`（`nix_check`）。
 - **Nix 求值**：`nix_eval` 通过 `nix eval` 或 `nix-instantiate --eval` 返回求值结果（默认 JSON），失败时返回带调用栈的报错，求值过程中获取源码或构建推导时显示实时进度。
+- **环境变量**：`nix_build`、`nix_check` 与 `nix_eval` 可传入环境变量，例如 `NIXPKGS_ALLOW_UNFREE=1`。Flake 命令会同时加上 `--impure`，使 Nix 能读取这些变量。
 - **失败诊断**：返回失败推导及其日志中的报错部分、固定输出（fixed-output）哈希不匹配详情和求值错误。失败与之前相同且输入未变时会注明。
 - **构建日志**：`nix_log` 可读取或搜索本会话中任一推导的日志，也可通过 `nix log` 读取 Store 路径的日志。
 - **后台构建与监听**：支持后台执行长耗时构建与 Flake 检查并按事件发送通知；若已加载 [`pi-processes`](https://github.com/aliou/pi-processes)，自动接入 `/ps`。

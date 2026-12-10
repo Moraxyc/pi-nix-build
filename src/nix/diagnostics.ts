@@ -42,7 +42,7 @@ const HINTS = {
   },
   "unfree-package": {
     label: "unfree package",
-    hint: "Unfree license rejected; set allowUnfree = true or NIXPKGS_ALLOW_UNFREE=1 --impure.",
+    hint: 'Unfree license rejected; pass env ["NIXPKGS_ALLOW_UNFREE=1"] or set allowUnfree = true.',
   },
   "disk-full": {
     label: "no space left",

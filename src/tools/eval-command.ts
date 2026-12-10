@@ -1,6 +1,6 @@
 import { type Static, Type } from "typebox";
-import type { BuildCommand } from "../command.ts";
-import { StringEnum } from "../schema.ts";
+import { type BuildCommand, withEnv } from "../command.ts";
+import { envParameter, StringEnum } from "../schema.ts";
 import { isLegacySource, legacySourceArgs, legacySourceParameters } from "./legacy-source.ts";
 
 export const evalParameters = Type.Object({
@@ -17,6 +17,7 @@ export const evalParameters = Type.Object({
     }),
   ),
   extraArgs: Type.Optional(Type.Array(Type.String(), { description: "Extra CLI flags." })),
+  env: envParameter,
 });
 
 export type EvalParams = Static<typeof evalParameters>;
@@ -44,13 +45,16 @@ export function evalCommand(params: EvalParams): BuildCommand {
     }
     const output = format === "json" ? ["--json"] : format === "raw" ? ["--raw"] : [];
     const apply = params.apply ? ["--apply", params.apply] : [];
-    return {
-      program: "nix",
-      args: ["eval", installable, ...output, ...apply, ...extra],
-      title: "nix eval",
-      shownArgs: [installable, ...apply, ...extra],
-      parseOutputs,
-    };
+    return withEnv(
+      {
+        program: "nix",
+        args: ["eval", installable, ...output, ...apply, ...extra],
+        title: "nix eval",
+        shownArgs: [installable, ...apply, ...extra],
+        parseOutputs,
+      },
+      params.env,
+    );
   }
 
   if (params.apply) {
@@ -61,11 +65,14 @@ export function evalCommand(params: EvalParams): BuildCommand {
   }
   const source = legacySourceArgs(params);
   const json = format === "json" ? ["--json"] : [];
-  return {
-    program: "nix-instantiate",
-    args: ["--eval", "--strict", "--read-write-mode", ...json, ...source, ...extra],
-    title: "nix-instantiate --eval",
-    shownArgs: [...source, ...extra],
-    parseOutputs,
-  };
+  return withEnv(
+    {
+      program: "nix-instantiate",
+      args: ["--eval", "--strict", "--read-write-mode", ...json, ...source, ...extra],
+      title: "nix-instantiate --eval",
+      shownArgs: [...source, ...extra],
+      parseOutputs,
+    },
+    params.env,
+  );
 }

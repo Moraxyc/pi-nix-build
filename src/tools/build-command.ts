@@ -1,5 +1,6 @@
 import { type Static, Type } from "typebox";
-import { type BuildCommand, parseOutPaths } from "../command.ts";
+import { type BuildCommand, parseOutPaths, withEnv } from "../command.ts";
+import { envParameter } from "../schema.ts";
 import { isLegacySource, legacySourceArgs, legacySourceParameters } from "./legacy-source.ts";
 
 export const buildParameters = Type.Object({
@@ -10,6 +11,7 @@ export const buildParameters = Type.Object({
   ),
   ...legacySourceParameters(),
   extraArgs: Type.Optional(Type.Array(Type.String(), { description: "Extra CLI flags." })),
+  env: envParameter,
   outLink: Type.Optional(Type.String({ description: "Result symlink path (default none)." })),
   dryRun: Type.Optional(
     Type.Boolean({ description: "--dry-run: plan, rebuild frontier, .drv diff, estimate." }),
@@ -31,27 +33,33 @@ export function buildCommand(params: BuildParams): BuildCommand {
   if (legacy) {
     const source = legacySourceArgs(params);
     const link = params.outLink ? ["--out-link", params.outLink] : ["--no-out-link"];
-    return {
-      program: "nix-build",
-      args: [...source, ...link, ...dryArgs, ...extra],
-      title: "nix-build",
-      shownArgs: [...source, ...dryArgs, ...extra],
-      dryRun,
-      parseOutputs: parseOutPaths,
-    };
+    return withEnv(
+      {
+        program: "nix-build",
+        args: [...source, ...link, ...dryArgs, ...extra],
+        title: "nix-build",
+        shownArgs: [...source, ...dryArgs, ...extra],
+        dryRun,
+        parseOutputs: parseOutPaths,
+      },
+      params.env,
+    );
   }
 
   const installables = params.installables?.length ? params.installables : ["."];
   const link = params.outLink ? ["--out-link", params.outLink] : ["--no-link"];
-  return {
-    program: "nix",
-    args: ["build", ...installables, "--json", ...link, ...dryArgs, ...extra],
-    title: "nix build",
-    shownArgs: [...installables, ...dryArgs, ...extra],
-    dryRun,
-    parseOutputs: parseBuildJson,
-    parseDrvPaths: parseBuildJsonDrvs,
-  };
+  return withEnv(
+    {
+      program: "nix",
+      args: ["build", ...installables, "--json", ...link, ...dryArgs, ...extra],
+      title: "nix build",
+      shownArgs: [...installables, ...dryArgs, ...extra],
+      dryRun,
+      parseOutputs: parseBuildJson,
+      parseDrvPaths: parseBuildJsonDrvs,
+    },
+    params.env,
+  );
 }
 
 /** `nix build --json` prints `[{ drvPath, outputs: { out: path } }]`. */

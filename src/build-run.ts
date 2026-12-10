@@ -88,6 +88,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
   const run = await runNix({
     program: command.program,
     args: command.args,
+    env: command.env,
     cwd: options.cwd,
     signal: options.signal,
     detached: options.detached,

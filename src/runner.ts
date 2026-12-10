@@ -39,6 +39,8 @@ export async function runNix(options: {
   program: NixProgram;
   args: string[];
   cwd: string;
+  /** Added to the inherited environment. */
+  env?: Record<string, string>;
   signal?: AbortSignal;
   /** Own process group, so a process manager can signal Nix and everything it started. */
   detached?: boolean;
@@ -62,6 +64,7 @@ export async function runNix(options: {
 
   const child = spawn(options.program, args, {
     cwd: options.cwd,
+    env: options.env && { ...process.env, ...options.env },
     stdio: ["ignore", "pipe", "pipe"],
     detached: options.detached,
   });

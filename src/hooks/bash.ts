@@ -15,6 +15,7 @@ const BUILD_LEGACY_PARAMS = [
 const BUILD_FLAKE_PARAM = "installables" satisfies keyof BuildParams;
 const BUILD_EXTRA_PARAM = "extraArgs" satisfies keyof BuildParams;
 const BUILD_LINK_PARAM = "outLink" satisfies keyof BuildParams;
+const ENV_PARAM = "env" satisfies keyof BuildParams & keyof CheckParams;
 const CHECK_PARAMS = [
   "flake",
   "noBuild",
@@ -66,7 +67,7 @@ export function registerBashHook(pi: ExtensionAPI): void {
             : BUILD_FLAKE_PARAM;
         return {
           block: true,
-          reason: `Use the ${TOOL_NAMES.build} tool instead of running \`${program}\` ${where} (pass ${via}; extra flags go in ${BUILD_EXTRA_PARAM}, a result symlink in ${BUILD_LINK_PARAM}). It shows the user build progress and returns failed build logs.`,
+          reason: `Use the ${TOOL_NAMES.build} tool instead of running \`${program}\` ${where} (pass ${via}; extra flags go in ${BUILD_EXTRA_PARAM}, NAME=value env vars in ${ENV_PARAM}, a result symlink in ${BUILD_LINK_PARAM}). It shows the user build progress and returns failed build logs.`,
         };
       }
     }
@@ -74,7 +75,7 @@ export function registerBashHook(pi: ExtensionAPI): void {
     if (active.includes(TOOL_NAMES.check) && NIX_CHECK_COMMAND.test(command)) {
       return {
         block: true,
-        reason: `Use the ${TOOL_NAMES.check} tool instead of running \`nix flake check\` ${where} (pass ${CHECK_PARAMS[0]}, ${CHECK_PARAMS[1]} or ${CHECK_PARAMS[2]}; extra flags like --keep-going go in ${CHECK_EXTRA_PARAM}). It shows the user check progress and returns failed check logs.`,
+        reason: `Use the ${TOOL_NAMES.check} tool instead of running \`nix flake check\` ${where} (pass ${CHECK_PARAMS[0]}, ${CHECK_PARAMS[1]} or ${CHECK_PARAMS[2]}; extra flags like --keep-going go in ${CHECK_EXTRA_PARAM}, NAME=value env vars in ${ENV_PARAM}). It shows the user check progress and returns failed check logs.`,
       };
     }
 
