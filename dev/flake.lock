@@ -22,11 +22,11 @@
     "nix": {
       "flake": false,
       "locked": {
-        "lastModified": 1796867290,
-        "narHash": "sha256-zH8Bo4sazIj9FFLgfm5zAy8BJRXif2OO0k0RDAvJmTk=",
+        "lastModified": 1797178981,
+        "narHash": "sha256-6/jXFxMh91Utt0TklAh/P+y/M+Ds2eu0A547S36PpcE=",
         "owner": "NixOS",
         "repo": "nix",
-        "rev": "8d53aae8b331c37b217fa7ca683c1afed530080d",
+        "rev": "e94274a20fd970ada528193fac6e89151a5da759",
         "type": "github"
       },
       "original": {
