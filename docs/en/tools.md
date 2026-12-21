@@ -52,8 +52,8 @@ Runs `nix flake check` with live progress reporting, dependency tree, failure di
 
 ### Behavior and Output
 
-- **Invocation**: Runs `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path>] [extraArgs...]` with `--log-format internal-json -v` and saves raw stderr to `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`.
-- **Success**: Returns elapsed time plus built and fetched counts (and output store paths if `--print-out-paths` is passed in `extraArgs`).
+- **Invocation**: Runs `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path> --print-out-paths] [extraArgs...]` with `--log-format internal-json -v` and saves raw stderr to `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`.
+- **Success**: Returns elapsed time plus built and fetched counts (and output store paths if `outLink` is set or `--print-out-paths` is passed in `extraArgs`).
 - **Failure**: Returns status counts, fixed-output hash mismatches, structured root-cause hints for common Nix errors, failed derivations with [log excerpts](#failure-excerpts) and repeat notes, local `.drv` derivation context, and any evaluation errors (including alongside failed checks under `--keep-going`).
 - **Cancellation**: Same as `nix_build`.
 

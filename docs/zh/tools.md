@@ -52,8 +52,8 @@
 
 ### 执行行为与返回值
 
-- **命令调用**：执行 `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path>] [extraArgs...]`，自动附加 `--log-format internal-json -v`，并将原始 stderr 写入 `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`。
-- **检查通过**：返回总耗时与构建/下载计数（若在 `extraArgs` 中传入 `--print-out-paths`，同时返回输出 Store 路径）。
+- **命令调用**：执行 `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path> --print-out-paths] [extraArgs...]`，自动附加 `--log-format internal-json -v`，并将原始 stderr 写入 `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`。
+- **检查通过**：返回总耗时与构建/下载计数（设置 `outLink` 或在 `extraArgs` 中传入 `--print-out-paths` 时，同时返回输出 Store 路径）。
 - **检查失败**：返回状态计数、固定输出哈希不匹配详情、高频 Nix 错误的结构化根因提示、失败推导的[日志摘录](#失败摘录)与重复失败说明、本地 `.drv` 推导上下文，以及所有求值错误（包含 `--keep-going` 下与构建失败并存的求值错误）。
 - **取消与退出**：与 `nix_build` 相同。
 

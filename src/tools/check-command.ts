@@ -15,7 +15,7 @@ export const checkParameters = Type.Object({
 
 export type CheckParams = Static<typeof checkParameters>;
 
-/** Builds the `nix flake check` command; stdout outputs are parsed if `--print-out-paths` is passed. */
+/** Builds the `nix flake check` command; `--print-out-paths`, implied by `outLink`, reports outputs. */
 export function checkCommand(params: CheckParams): BuildCommand {
   const flake = params.flake?.trim() || ".";
   const extra = params.extraArgs ?? [];
@@ -23,6 +23,7 @@ export function checkCommand(params: CheckParams): BuildCommand {
   if (params.noBuild && !extra.includes("--no-build")) flags.push("--no-build");
   if (params.allSystems && !extra.includes("--all-systems")) flags.push("--all-systems");
   const link = params.outLink ? ["--out-link", params.outLink] : [];
+  if (params.outLink && !extra.includes("--print-out-paths")) link.push("--print-out-paths");
   return withEnv(
     {
       program: "nix",
