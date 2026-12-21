@@ -1,8 +1,11 @@
-# git-cliff configuration for GitHub Release notes
+# git-cliff configuration for GitHub Release notes and the CHANGELOG.md in the npm package
 # https://git-cliff.org/docs/configuration
 
 [changelog]
 body = """
+{%- if version %}
+## {{ version | trim_start_matches(pat="v") }} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% endif %}
 {%- for group, commits in commits | group_by(attribute="group") %}
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
