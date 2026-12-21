@@ -161,6 +161,6 @@ A `tool_call` hook inspects `bash` and `process` (`action: "start"`) invocations
 - When `nix_build` is enabled, matches `nix build` or `nix-build` in **command position** (at the start of the command or after `;`, `&&`, `||`, `|`, `(`, `$(`, or a newline), optionally preceded by environment assignments (`FOO=bar`) or wrappers (`sudo`, `time`, `nice`, `command`, `env`).
 - When `nix_check` is enabled, matches `nix flake check` in command position under the same rules.
 - When `nix_log` is enabled, matches `nix log` and `nix-store -l` / `--read-log` in command position under the same rules.
-- Ignores occurrences inside arguments (e.g. `git commit -m "run nix flake check"` or `echo nix-build`).
+- Ignores occurrences inside arguments (e.g. `git commit -m "run nix flake check"` or `echo nix-build`) and commands with `--help`.
 - Blocks matched calls and directs the model to use `nix_build`, `nix_check`, or `nix_log` (with `background: true` when intercepted from `process start`).
 - Does not intercept `nix eval` or `nix-instantiate --eval`: their output is often piped into other commands such as `jq`.

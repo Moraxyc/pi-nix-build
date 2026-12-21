@@ -161,6 +161,6 @@
 - 当 `nix_build` 启用时，匹配处于**命令位置**的 `nix build` 或 `nix-build`：位于命令开头，或紧随 `;`、`&&`、`||`、`|`、`(`、`$(`、换行符之后，前方允许环境变量赋值（如 `FOO=bar`）或包装命令（`sudo`、`time`、`nice`、`command`、`env`）。
 - 当 `nix_check` 启用时，按相同规则匹配处于命令位置的 `nix flake check`。
 - 当 `nix_log` 启用时，按相同规则匹配处于命令位置的 `nix log` 与 `nix-store -l` / `--read-log`。
-- 普通参数中的文本（如 `git commit -m "run nix flake check"` 或 `echo nix-build`）不受影响。
+- 普通参数中的文本（如 `git commit -m "run nix flake check"` 或 `echo nix-build`）和带 `--help` 的命令不受影响。
 - 命中后拦截原调用并提示改用 `nix_build`、`nix_check` 或 `nix_log`（来自 `process start` 时提示传入 `background: true`）。
 - 不拦截 `nix eval` 与 `nix-instantiate --eval`：其输出常通过管道交给 `jq` 等命令处理。

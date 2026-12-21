@@ -29,14 +29,16 @@ const CHECK_EXTRA_PARAM = "extraArgs" satisfies keyof CheckParams;
  * commit message, do not match.
  */
 const COMMAND_PREFIX = /(?:^|[;&|(\n]|\$\()\s*(?:(?:sudo|time|nice|command|env)\s+|\w+=\S*\s+)*/;
+/** End of the command name, unless the command only asks for `--help`. */
+const COMMAND_END = /(?=\s|$|[;&|)])(?![^;&|)\n]*\s--help(?=\s|$|[;&|)]))/;
 const NIX_BUILD_COMMAND = new RegExp(
-  `${COMMAND_PREFIX.source}(nix-build|nix\\s+build)(?=\\s|$|[;&|)])`,
+  `${COMMAND_PREFIX.source}(nix-build|nix\\s+build)${COMMAND_END.source}`,
 );
 const NIX_CHECK_COMMAND = new RegExp(
-  `${COMMAND_PREFIX.source}(nix\\s+flake\\s+check)(?=\\s|$|[;&|)])`,
+  `${COMMAND_PREFIX.source}(nix\\s+flake\\s+check)${COMMAND_END.source}`,
 );
 const NIX_LOG_COMMAND = new RegExp(
-  `${COMMAND_PREFIX.source}(nix\\s+log|nix-store\\s+(?:-l|--read-log|--log))(?=\\s|$|[;&|)])`,
+  `${COMMAND_PREFIX.source}(nix\\s+log|nix-store\\s+(?:-l|--read-log|--log))${COMMAND_END.source}`,
 );
 
 /** The command of a bash call, or of a pi-processes `process start`. */
