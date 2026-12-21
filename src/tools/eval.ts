@@ -6,6 +6,7 @@ import {
   truncateLine,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
 import { type FinishedBuild, progressLine, startCommand } from "../build-run.ts";
 import { TOOL_NAMES } from "../command.ts";
 import { type BuildDetails, total } from "../details.ts";
@@ -15,7 +16,7 @@ import type { LiveSink } from "../live.ts";
 import { finishedLine, Lines, renderBuild } from "../render.ts";
 import { runArtifactPath } from "../runner.ts";
 import type { SessionRuns } from "../runs.ts";
-import { evalCommand, evalParameters } from "./eval-command.ts";
+import { type EvalParams, evalCommand, evalParameters } from "./eval-command.ts";
 import { renderCommandCall } from "./run-tool.ts";
 
 const COLLAPSED_VALUE_LINES = 5;
@@ -37,6 +38,9 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: Se
     parameters: evalParameters,
     // Not read-only: import from derivation builds and writes to the store.
     annotations: { destructiveHint: false },
+    outputSchema: Type.Unknown({
+      description: "The whole value: parsed JSON, or a string with format raw or nix.",
+    }),
 
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       // Most evaluations end in a moment; the widget is only for fetches and builds.
@@ -53,11 +57,13 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: Se
       });
       try {
         const finished = await run.finished;
-        const text = finished.isError ? finished.text : await valueText(finished);
+        const { details, isError } = finished;
+        // Without structuredContent, the call rejects in a codemode script.
+        if (isError) return { content: [{ type: "text", text: finished.text }], details, isError };
         return {
-          content: [{ type: "text", text }],
-          details: finished.details,
-          isError: finished.isError,
+          content: [{ type: "text", text: await valueText(finished) }],
+          details,
+          structuredContent: scriptValue(finished.stdout, params),
         };
       } finally {
         progress.remove(toolCallId);
@@ -95,6 +101,18 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: Se
 /** Builds or downloads, as import-from-derivation and fetched sources need. */
 function hasWork(details: BuildDetails): boolean {
   return total(details.counts.builds) + total(details.counts.downloads) > 0;
+}
+
+/** The uncut value for codemode scripts. nix-instantiate prints the value of each attr on a line. */
+function scriptValue(stdout: string, { format = "json", attrs = [] }: EvalParams) {
+  if (format === "raw") return stdout;
+  const value = stdout.trimEnd();
+  if (format === "nix") return value;
+  try {
+    return JSON.parse(attrs.length > 1 ? `[${value.split("\n").join(",")}]` : value);
+  } catch {
+    return value; // extraArgs can change what Nix prints.
+  }
 }
 
 /** The value as Nix printed it; a value too large for the context is cut and saved in full. */

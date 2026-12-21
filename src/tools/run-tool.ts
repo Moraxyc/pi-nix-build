@@ -10,6 +10,7 @@ import type { LiveSink } from "../live.ts";
 import type { SessionDrvTracker } from "../nix/drv-session.ts";
 import { renderBuild } from "../render.ts";
 import type { SessionRuns } from "../runs.ts";
+import { StringEnum } from "../schema.ts";
 
 const backgroundParameters = {
   [BACKGROUND_PARAM]: Type.Optional(
@@ -19,6 +20,41 @@ const backgroundParameters = {
 
 const backgroundSchema = Type.Object(backgroundParameters);
 type BackgroundParams = Static<typeof backgroundSchema>;
+
+/** What codemode scripts receive, also for a failed run; the model reads `summary` as text. */
+const outputSchema = Type.Object({
+  status: StringEnum(["running", "succeeded", "failed", "cancelled"] as const),
+  job: Type.Optional(Type.String({ description: "Job id, with background." })),
+  summary: Type.String({ description: "Result text, with log excerpts of failures." }),
+  outputs: Type.Array(Type.String(), { description: "Output store paths." }),
+  planned: Type.Array(Type.String(), {
+    description: ".drv paths not built; the plan of a dryRun.",
+  }),
+  failed: Type.Array(
+    Type.Object({
+      drv: Type.String(),
+      name: Type.String(),
+      phase: Type.Optional(Type.String()),
+      logFile: Type.Optional(Type.String()),
+    }),
+  ),
+  hashMismatches: Type.Array(
+    Type.Object({ drv: Type.String(), specified: Type.String(), got: Type.String() }),
+  ),
+});
+
+function commandOutput(details: BuildDetails, summary: string): Static<typeof outputSchema> {
+  return {
+    status: details.status,
+    summary,
+    outputs: details.outputs,
+    planned: details.builds.filter(({ status }) => status === "planned").map(({ drv }) => drv),
+    failed: details.builds
+      .filter(({ status }) => status === "failed")
+      .map(({ drv, name, phase, logFile }) => ({ drv, name, phase, logFile })),
+    hashMismatches: details.hashMismatches,
+  };
+}
 
 /** What nix_build and nix_check differ in; both run their command with live progress or as a job. */
 export interface CommandTool<T extends TObject> {
@@ -45,23 +81,21 @@ export function registerCommandTool<T extends TObject>(
     ...metadata,
     parameters: Type.Object({ ...parameters.properties, ...backgroundParameters }),
     annotations: { destructiveHint: false },
+    outputSchema,
 
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       const nixCommand = command(params as Static<T>);
       if ((params as BackgroundParams).background) {
         const job = await jobs.start(nixCommand, ctx);
+        const text = [
+          `Started ${job.id} in the background: ${job.run.live.command}`,
+          ...watchLines(job),
+          "Keep working; you will be notified. nix_jobs can wait for, watch, or stop it.",
+        ].join("\n");
         return {
-          content: [
-            {
-              type: "text",
-              text: [
-                `Started ${job.id} in the background: ${job.run.live.command}`,
-                ...watchLines(job),
-                "Keep working; you will be notified. nix_jobs can wait for, watch, or stop it.",
-              ].join("\n"),
-            },
-          ],
+          content: [{ type: "text", text }],
           details: undefined,
+          structuredContent: { ...commandOutput(job.run.live.details(), text), job: job.id },
         };
       }
       const run = await startCommand(nixCommand, {
@@ -76,7 +110,12 @@ export function registerCommandTool<T extends TObject>(
       });
       try {
         const { details, text, isError } = await run.finished;
-        return { content: [{ type: "text", text }], details, isError };
+        return {
+          content: [{ type: "text", text }],
+          details,
+          structuredContent: commandOutput(details, text),
+          isError,
+        };
       } finally {
         progress.remove(toolCallId);
       }

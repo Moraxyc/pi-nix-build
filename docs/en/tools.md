@@ -26,6 +26,7 @@ Runs `nix build` or `nix-build` with live progress reporting in the UI.
 - **Invocation**: Appends `--log-format internal-json -v` (plus `--json` for `nix build`) and saves raw stderr to `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`.
 - **Success**: Returns elapsed time, built and fetched counts, and output store paths. With `dryRun: true`, returns the planned derivation count, rebuild frontier (bottom-most planned derivations whose `inputDrvs` have no planned dependencies, together with how many downstream derivations each cascades), minimal causal `.drv` diffs (`env`, `inputSrcs`, `inputDrvs`, builder/args/outputs) against earlier matching `.drv` paths seen in the same session, top-level dependency tree (from `.drv` inputs), planned fetch count, and a rough duration estimate from median historical build times.
 - **Failure**: Returns status counts (built, fetched, failed, blocked by failed dependencies, unbuilt; omitted when nothing was built or fetched), fixed-output hash mismatches (`drv`, `specified`, `got`), structured one-line root-cause hints for common Nix errors (such as untracked flake files, sandbox network blocks, pure-eval restrictions, daemon/remote-store connection errors, store/SQLite locks, IFD/experimental feature restrictions, platform/feature mismatches, unfree packages, and disk-full errors), failed derivations with phase, remote host, a log excerpt (or Nix's error text if no build log was emitted), and local `.drv` derivation context from `nix derivation show` (system, non-default builder, dependency names, patches, and active phase script or `buildCommand`; also shown in expanded tool results), and evaluation or non-derivation errors. The first 3 failed derivations are shown in full; the rest are listed by path. See [Failure excerpts](#failure-excerpts).
+- **Codemode scripts**: The call resolves to `{ status, job?, summary, outputs, planned, failed, hashMismatches }`. `summary` is the text described above. A failed build also resolves, with `status: "failed"`; invalid arguments reject.
 
 ### Failure Excerpts
 
@@ -55,7 +56,7 @@ Runs `nix flake check` with live progress reporting, dependency tree, failure di
 - **Invocation**: Runs `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path> --print-out-paths] [extraArgs...]` with `--log-format internal-json -v` and saves raw stderr to `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`.
 - **Success**: Returns elapsed time plus built and fetched counts (and output store paths if `outLink` is set or `--print-out-paths` is passed in `extraArgs`).
 - **Failure**: Returns status counts, fixed-output hash mismatches, structured root-cause hints for common Nix errors, failed derivations with [log excerpts](#failure-excerpts) and repeat notes, local `.drv` derivation context, and any evaluation errors (including alongside failed checks under `--keep-going`).
-- **Cancellation**: Same as `nix_build`.
+- **Cancellation** and **codemode scripts**: Same as `nix_build`.
 
 ## `nix_eval`
 
@@ -80,6 +81,7 @@ Evaluates a Nix value with `nix eval` or `nix-instantiate --eval` and returns it
 - **Invocation**: Runs `nix eval <installable> [--json | --raw] [--apply <fn>]` or `nix-instantiate --eval --strict --read-write-mode [--json]`. `--strict` evaluates nested values in full; without it they print as `<CODE>` or fail to convert to JSON. `--read-write-mode` lets import from derivation (IFD) write its `.drv` files; the read-only store that `--eval` opens rejects them. Logging flags and the stderr log file are the same as for `nix_build`.
 - **Success**: Returns the value as Nix printed it. A value over 50 KB or 2000 lines is cut, and the full value is saved next to the log as `<timestamp>-<pid>.out`. A multi-line value keeps its first lines up to that limit; a value on one line, such as JSON, keeps only its first 2000 characters.
 - **Failure**: Returns the same summary as `nix_build`: Nix's error with its trace and failed IFD builds with their log excerpts.
+- **Codemode scripts**: The call resolves to the whole value: parsed JSON by default, a string with `raw` or `nix`, and an array when `attrs` has several paths. A failed evaluation rejects.
 - **Progress**: The tool row shows the number of evaluated files. The progress widget appears only once evaluation fetches a source or builds or downloads a store path.
 - **Cancellation**: Same as `nix_build`. There is no background mode; run long IFD builds with `nix_build`.
 

@@ -26,6 +26,7 @@
 - **命令调用**：自动附加 `--log-format internal-json -v`（`nix build` 额外附加 `--json`），并将原始 stderr 写入 `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`。
 - **构建成功**：返回总耗时、构建与下载数量以及输出 Store 路径。启用 `dryRun: true` 时，返回待构建推导数量、重编前沿（自身待编且所有 `inputDrvs` 均不在待编集合内的底层根源推导及其级联拖累的下游数量）、与当前会话此前记录的同目标/同包名 `.drv` 路径比对得出的最小因果差异（`env`、`inputSrcs`、`inputDrvs`、`builder`/`args`/`outputs` 等）、顶层依赖树（由 `.drv` 输入推导）、待下载路径数，以及基于历史构建耗时中位数的粗略预估耗时。
 - **构建失败**：返回状态计数（已构建、已下载、失败、阻塞、未构建；无任何构建或下载时省略）、固定输出推导（fixed-output derivation）的哈希不匹配详情（`drv`、`specified`、`got`）、高频 Nix 错误的一行结构化根因提示（如 Flake 未 `git add` 文件、沙盒联网受阻、pure eval 限制、daemon/远程 Store 连接异常、Store/SQLite 锁异常、IFD/实验特性未启用、平台或特性不匹配、unfree 包及磁盘空间不足）、各失败推导的阶段、远程主机、日志摘录（无构建日志时返回 Nix 报错文本）、通过 `nix derivation show` 提炼的本地推导上下文（目标平台、非默认 builder、依赖名清单、patches 及当前阶段脚本或 `buildCommand`，并在展开视图中渲染），以及求值或非推导级错误。前 3 个失败推导完整展示，其余只列出路径。详见[失败摘录](#失败摘录)。
+- **codemode 脚本**：调用返回 `{ status, job?, summary, outputs, planned, failed, hashMismatches }`，其中 `summary` 即上述文本。构建失败时同样正常返回，`status` 为 `"failed"`；参数无效时抛出错误。
 
 ### 失败摘录
 
@@ -55,7 +56,7 @@
 - **命令调用**：执行 `nix flake check <flake> [--no-build] [--all-systems] [--out-link <path> --print-out-paths] [extraArgs...]`，自动附加 `--log-format internal-json -v`，并将原始 stderr 写入 `<tmpdir>/pi-nix-build/<timestamp>-<pid>.log`。
 - **检查通过**：返回总耗时与构建/下载计数（设置 `outLink` 或在 `extraArgs` 中传入 `--print-out-paths` 时，同时返回输出 Store 路径）。
 - **检查失败**：返回状态计数、固定输出哈希不匹配详情、高频 Nix 错误的结构化根因提示、失败推导的[日志摘录](#失败摘录)与重复失败说明、本地 `.drv` 推导上下文，以及所有求值错误（包含 `--keep-going` 下与构建失败并存的求值错误）。
-- **取消与退出**：与 `nix_build` 相同。
+- **取消与退出**、**codemode 脚本**：与 `nix_build` 相同。
 
 ## `nix_eval`
 
@@ -80,6 +81,7 @@
 - **命令调用**：执行 `nix eval <installable> [--json | --raw] [--apply <fn>]` 或 `nix-instantiate --eval --strict --read-write-mode [--json]`。`--strict` 完整求值嵌套值，否则嵌套值显示为 `<CODE>` 或无法转为 JSON；`--read-write-mode` 允许 IFD（import from derivation）写入 `.drv` 文件，`--eval` 默认打开的只读 Store 会拒绝写入。日志参数与 stderr 日志文件与 `nix_build` 相同。
 - **求值成功**：按 Nix 的输出原样返回结果。超过 50 KB 或 2000 行时截断，完整结果保存在日志旁的 `<timestamp>-<pid>.out`。多行结果保留不超过该上限的开头若干行；单行结果（如 JSON）只保留前 2000 个字符。
 - **求值失败**：返回与 `nix_build` 相同的摘要：带调用栈的 Nix 报错，以及失败的 IFD 构建及其日志摘录。
+- **codemode 脚本**：调用返回完整的值：默认为解析后的 JSON，`raw` 或 `nix` 格式为字符串，`attrs` 含多个路径时为数组。求值失败时抛出错误。
 - **进度展示**：工具行显示已求值的文件数；仅当求值过程中获取源码、构建或下载 Store 路径时才显示进度组件。
 - **取消与退出**：与 `nix_build` 相同。不支持后台模式；耗时较长的 IFD 构建请改用 `nix_build`。
 
