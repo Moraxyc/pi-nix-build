@@ -35,6 +35,8 @@ export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: Se
       "Use nix_eval instead of `nix eval`/`nix-instantiate --eval` unless piping output.",
     ],
     parameters: evalParameters,
+    // Not read-only: import from derivation builds and writes to the store.
+    annotations: { destructiveHint: false },
 
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       // Most evaluations end in a moment; the widget is only for fetches and builds.

@@ -38,6 +38,7 @@ export function registerLogTool(pi: ExtensionAPI, runs: SessionRuns): void {
       "Read session or store build logs. No range/pattern returns the error excerpt; line numbers match across calls.",
     promptSnippet: "Read or search Nix build logs",
     parameters,
+    annotations: { readOnlyHint: true },
 
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const text = await sessionLog(runs.recent(), params, ctx.cwd);

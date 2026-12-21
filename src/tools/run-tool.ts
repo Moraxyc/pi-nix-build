@@ -44,6 +44,7 @@ export function registerCommandTool<T extends TObject>(
   pi.registerTool({
     ...metadata,
     parameters: Type.Object({ ...parameters.properties, ...backgroundParameters }),
+    annotations: { destructiveHint: false },
 
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       const nixCommand = command(params as Static<T>);

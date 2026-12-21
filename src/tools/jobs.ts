@@ -56,6 +56,7 @@ export function registerJobsTool(pi: ExtensionAPI, jobs: JobManager): void {
     description: "Control background nix_build/nix_check jobs. Wait only when blocked.",
     promptSnippet: "Manage background Nix jobs (status, .drv, watches, wait, stop)",
     parameters,
+    annotations: { destructiveHint: false, openWorldHint: false },
 
     async execute(_toolCallId, params, signal) {
       const now = Date.now();
