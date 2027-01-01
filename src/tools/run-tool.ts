@@ -73,8 +73,8 @@ export function registerCommandTool<T extends TObject>(
   tool: CommandTool<T>,
   progress: LiveSink,
   jobs: JobManager,
-  sessionDrvs?: SessionDrvTracker,
-  runs?: SessionRuns,
+  sessionDrvs: SessionDrvTracker,
+  runs: SessionRuns,
 ): void {
   const { parameters, command, ...metadata } = tool;
   pi.registerTool({

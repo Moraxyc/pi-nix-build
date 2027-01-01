@@ -60,16 +60,16 @@ export interface Job {
 export class JobManager {
   private readonly pi: ExtensionAPI;
   private readonly progress: LiveSink;
-  private readonly sessionDrvs?: SessionDrvTracker;
-  private readonly runs?: SessionRuns;
+  private readonly sessionDrvs: SessionDrvTracker;
+  private readonly runs: SessionRuns;
   private readonly jobs = new Map<string, Job>();
   private nextId = 1;
 
   constructor(
     pi: ExtensionAPI,
     progress: LiveSink,
-    sessionDrvs?: SessionDrvTracker,
-    runs?: SessionRuns,
+    sessionDrvs: SessionDrvTracker,
+    runs: SessionRuns,
   ) {
     this.pi = pi;
     this.progress = progress;

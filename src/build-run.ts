@@ -68,7 +68,7 @@ export interface RunOptions {
   /** Session-scoped `.drv` baseline tracker used for causal dry-run diffs. */
   sessionDrvs?: SessionDrvTracker;
   /** Session runs, so nix_log can read this run's logs and repeated failures are recognized. */
-  runs?: SessionRuns;
+  runs: SessionRuns;
   /** Called with every builder log line as it arrives. */
   onLog?: (build: Build, line: string) => void;
   /** Called with each new snapshot while the build runs. */
@@ -140,7 +140,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
       },
     );
 
-  options.runs?.add({ command: displayCommand(command), logFile: run.logFile, state: run.state });
+  options.runs.add({ command: displayCommand(command), logFile: run.logFile, state: run.state });
   let latest = current("running");
   const live: LiveRun = {
     command: displayCommand(command),
@@ -294,7 +294,7 @@ export function progressLine(details: BuildDetails): string {
 async function readFailedLogs(
   state: BuildState,
   logFile: string,
-  runs: SessionRuns | undefined,
+  runs: SessionRuns,
   at: number,
 ): Promise<Map<string, FailedLog>> {
   const failed = [...state.builds.values()].filter((build) => build.status === "failed");
@@ -313,7 +313,7 @@ async function readFailedLogs(
     }
     const signature =
       entry.excerpt?.signature ?? (build.error ? errorSignature(build.error) : undefined);
-    entry.repeat = runs?.recordFailure(build.name, build.drv, signature, at);
+    entry.repeat = runs.recordFailure(build.name, build.drv, signature, at);
     result.set(build.drv, entry);
   }
   return result;

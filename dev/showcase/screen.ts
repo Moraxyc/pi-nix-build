@@ -29,6 +29,8 @@ import {
   VStack,
 } from "@earendil-works/pi-tui";
 import type { JobManager } from "../../src/jobs/manager.ts";
+import { SessionDrvTracker } from "../../src/nix/drv-session.ts";
+import { SessionRuns } from "../../src/runs.ts";
 import { registerBuildTool } from "../../src/tools/build.ts";
 import { ProgressWidget } from "../../src/widget.ts";
 import { hex } from "./svg.ts";
@@ -108,7 +110,13 @@ export class Screen {
       { paddingX: 0, embedWorkingStatus: true },
     );
     this.ui = this.extensionUi();
-    registerBuildTool(this.extensionApi(), this.widget, {} as JobManager);
+    registerBuildTool(
+      this.extensionApi(),
+      this.widget,
+      {} as JobManager,
+      new SessionDrvTracker(),
+      new SessionRuns(),
+    );
 
     const footer = new FooterComponent(
       footerSession(this.cwd) as never,

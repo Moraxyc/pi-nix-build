@@ -26,7 +26,7 @@ const COLLAPSED_VALUE_LINES = 5;
  */
 const ONE_LINE_PREVIEW_CHARS = 2_000;
 
-export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs?: SessionRuns): void {
+export function registerEvalTool(pi: ExtensionAPI, progress: LiveSink, runs: SessionRuns): void {
   pi.registerTool({
     name: TOOL_NAMES.eval,
     label: "Nix Eval",

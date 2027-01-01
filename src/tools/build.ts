@@ -11,8 +11,8 @@ export function registerBuildTool(
   pi: ExtensionAPI,
   progress: LiveSink,
   jobs: JobManager,
-  sessionDrvs?: SessionDrvTracker,
-  runs?: SessionRuns,
+  sessionDrvs: SessionDrvTracker,
+  runs: SessionRuns,
 ): void {
   registerCommandTool(
     pi,
