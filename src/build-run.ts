@@ -7,6 +7,7 @@ import {
   type FailedLog,
   isMismatchedBuild,
   type RunStatus,
+  type SnapshotInputs,
   snapshot,
   sumEstimates,
   total,
@@ -114,10 +115,10 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
   const current = (
     status: RunStatus,
     extra: Partial<BuildDetails> = {},
-    failedLogs?: ReadonlyMap<string, FailedLog>,
-    failedDrvContexts?: ReadonlyMap<string, DrvContext>,
-    frontier?: RebuildFrontier,
-    plainStderr?: readonly string[],
+    found: Pick<
+      SnapshotInputs,
+      "failedLogs" | "failedDrvContexts" | "frontier" | "plainStderr"
+    > = {},
   ) =>
     snapshot(
       run.state,
@@ -133,10 +134,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
         inputsOf: (drv) => graph.inputsOf(drv),
         estimate: (name, host) => durations.estimate(name, host, Boolean(command.dryRun)),
         cachedTree: status === "running" ? runningTree() : undefined,
-        failedLogs,
-        failedDrvContexts,
-        frontier,
-        plainStderr,
+        ...found,
       },
     );
 
@@ -245,10 +243,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
           outputs: command.parseOutputs(exit.stdout),
           ...(hashSites ? { hashSites: Object.fromEntries(hashSites) } : {}),
         },
-        failedLogs,
-        failedDrvContexts,
-        frontier,
-        exit.plainStderr,
+        { failedLogs, failedDrvContexts, frontier, plainStderr: exit.plainStderr },
       );
       return {
         details: latest,

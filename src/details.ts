@@ -154,6 +154,16 @@ export function sumEstimates(
   return known > 0 ? totalMs : undefined;
 }
 
+export interface SnapshotInputs {
+  inputsOf?: (drv: string) => readonly string[] | undefined;
+  estimate?: (name: string, host: string | undefined) => number | undefined;
+  cachedTree?: { tree: TreeNode[]; inTree: ReadonlySet<string> };
+  failedLogs?: ReadonlyMap<string, FailedLog>;
+  failedDrvContexts?: ReadonlyMap<string, DrvContext>;
+  frontier?: RebuildFrontier;
+  plainStderr?: readonly string[];
+}
+
 export function snapshot(
   state: BuildState,
   base: Pick<
@@ -170,15 +180,7 @@ export function snapshot(
     failedDrvContexts,
     frontier,
     plainStderr,
-  }: {
-    inputsOf?: (drv: string) => readonly string[] | undefined;
-    estimate?: (name: string, host: string | undefined) => number | undefined;
-    cachedTree?: { tree: TreeNode[]; inTree: ReadonlySet<string> };
-    failedLogs?: ReadonlyMap<string, FailedLog>;
-    failedDrvContexts?: ReadonlyMap<string, DrvContext>;
-    frontier?: RebuildFrontier;
-    plainStderr?: readonly string[];
-  } = {},
+  }: SnapshotInputs = {},
 ): BuildDetails {
   const finished = base.status !== "running";
   const dryRunDone = finished && Boolean(base.dryRun) && base.status === "succeeded";
