@@ -781,8 +781,7 @@ function fillBar(ratio: number, width: number, color: ThemeColor, theme: Theme):
 }
 
 function padRight(text: string, width: number): string {
-  const clipped = truncateToWidth(text, width, "…");
-  return `${clipped}${" ".repeat(Math.max(0, width - visibleWidth(clipped)))}`;
+  return truncateToWidth(text, width, "…", true);
 }
 
 function padLeft(text: string, width: number): string {
