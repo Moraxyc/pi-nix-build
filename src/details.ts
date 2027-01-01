@@ -76,7 +76,7 @@ export interface BuildDetails {
    * Once finished: every build.
    */
   builds: BuildView[];
-  /** While running: `builds` arranged by dependency. */
+  /** While running, and after a successful dry run: `builds` arranged by dependency. */
   tree?: TreeNode[];
   /** Running transfers only. */
   transfers: TransferView[];
