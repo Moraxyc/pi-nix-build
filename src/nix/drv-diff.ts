@@ -14,18 +14,11 @@ const MAX_DIFF_CHANGES = 8;
 
 const DIRECTLY_COMPARED_ENV_KEYS = new Set(["builder", "system"]);
 
-export type DrvChangeKind =
-  | "system"
-  | "builder"
-  | "args"
-  | "output"
-  | "inputSrc"
-  | "inputDrv"
-  | "env";
+type DrvChangeKind = "system" | "builder" | "args" | "output" | "inputSrc" | "inputDrv" | "env";
 
-export type DrvMatchKind = "target" | "name" | "pname";
+type DrvMatchKind = "target" | "name" | "pname";
 
-export interface DrvChange {
+interface DrvChange {
   kind: DrvChangeKind;
   /** Subject such as `NIX_CFLAGS_COMPILE`, `patch-foo.diff`, or `openssl-3.4.0`. */
   subject: string;

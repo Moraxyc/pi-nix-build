@@ -41,7 +41,7 @@ export const Verbosity = {
   Vomit: 7,
 } as const;
 
-export type Field = string | number;
+type Field = string | number;
 
 /** Activity ids are kept as strings: Nix emits 64-bit ids that lose precision as JS numbers. */
 export type ActivityId = string;

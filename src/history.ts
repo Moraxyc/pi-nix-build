@@ -21,7 +21,7 @@ export interface Sample {
   ms: number;
 }
 
-export function defaultHistoryFile(): string {
+function defaultHistoryFile(): string {
   const stateHome = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
   return join(stateHome, "pi-nix-build", "durations.json");
 }

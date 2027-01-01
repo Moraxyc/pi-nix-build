@@ -334,14 +334,14 @@ async function readFailedLogs(
  * Reads failed derivations via `nix derivation show` to extract generic derivation context
  * (system, non-default builder, inputs, patches, and active script). Skips pure hash mismatches.
  */
-export async function loadFailedDrvContexts(state: BuildState): Promise<Map<string, DrvContext>> {
+async function loadFailedDrvContexts(state: BuildState): Promise<Map<string, DrvContext>> {
   const failed = [...state.builds.values()].filter(
     (build) => build.status === "failed" && !state.hasMismatch(build),
   );
   return readDrvContexts(failed.map((build) => ({ drv: build.drv, phase: build.phase })));
 }
 
-export function summarize(details: BuildDetails, plainStderr: string[]): string {
+function summarize(details: BuildDetails, plainStderr: string[]): string {
   if (details.dryRun && details.status === "succeeded") {
     return summarizeDryRun(details);
   }

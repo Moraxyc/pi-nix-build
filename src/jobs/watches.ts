@@ -6,7 +6,7 @@ import { excerptLog, excerptSummary } from "../nix/excerpt.ts";
 import type { Build, BuildState } from "../nix/state.ts";
 import { StringEnum } from "../schema.ts";
 
-export const ATTENTIONS = ["turn", "context", "ignore"] as const;
+const ATTENTIONS = ["turn", "context", "ignore"] as const;
 export type Attention = (typeof ATTENTIONS)[number];
 
 const WATCH_EVENTS = [
@@ -25,7 +25,7 @@ const LOG_MATCH_INTERVAL_MS = 10_000;
 const LOG_MATCH_LINES = 10;
 const MINUTE_MS = 60_000;
 
-export const watchSchema = Type.Object({
+const watchSchema = Type.Object({
   event: StringEnum(WATCH_EVENTS),
   match: Type.Optional(
     Type.String({ description: "drv_* name or log_match text; literal unless regex." }),

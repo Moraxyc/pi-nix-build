@@ -4,7 +4,7 @@ import { storeName } from "./store.ts";
 
 const DEFAULT_MAX_FRONTIER_NODES = 20;
 
-export interface FrontierNode {
+interface FrontierNode {
   drv: string;
   name: string;
   /** Number of other planned derivations that transitively depend on this frontier node. */

@@ -1,5 +1,5 @@
 /** Set to 0 for plain Unicode symbols; a terminal cannot tell whether its font has Nerd Font glyphs. */
-export const NERD_FONT_ENV = "PI_NIX_BUILD_NERD_FONT";
+const NERD_FONT_ENV = "PI_NIX_BUILD_NERD_FONT";
 
 const NERD_FONT = {
   nix: "\uf313", // nf-linux-nixos

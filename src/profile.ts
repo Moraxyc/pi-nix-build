@@ -24,7 +24,7 @@ export interface ProfiledBuild {
   onCriticalPath: boolean;
 }
 
-export interface BuilderStats {
+interface BuilderStats {
   /** Remote builder URI; undefined for local builds. */
   host?: string;
   /** `"local"` or the formatted remote peer URI (e.g. `builder@aarch64`). */

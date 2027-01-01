@@ -38,7 +38,7 @@ export function dependencyForest(
   return drvs.filter((drv) => kept.has(drv) && isRoot(drv)).map(grow);
 }
 
-export interface PrunedRow {
+interface PrunedRow {
   drv: string;
   /** Tree connectors for this row, e.g. `""` for roots or `"│  ├─ "` for nested items. */
   prefix: string;

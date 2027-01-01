@@ -47,7 +47,7 @@ export interface TransferView {
   bytesExpected: number;
 }
 
-export interface Counts {
+interface Counts {
   builds: Record<Status, number>;
   /** Substitutions only; copies to and from remote builders are not counted. */
   downloads: Record<Status, number>;

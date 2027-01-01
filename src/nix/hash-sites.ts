@@ -29,7 +29,7 @@ const EMPTY_HASH_ATTR_ERE = '([A-Za-z]*[Hh]ash|sha256|sha512)[[:space:]]*=[[:spa
 const NIX_FILES = "*.nix";
 
 /** A place in the repository that holds the hash a fixed-output derivation specified. */
-export interface HashSite {
+interface HashSite {
   /** Path relative to the working directory. */
   file: string;
   line: number;
@@ -88,7 +88,7 @@ export async function findHashSites(
 }
 
 /** The ways a source file can write `hash`, longest first so a replacement takes the whole token. */
-export function hashForms(hash: string): { literals: string[]; fake: boolean } {
+function hashForms(hash: string): { literals: string[]; fake: boolean } {
   const sri = SRI.exec(hash);
   if (!sri) return { literals: [hash], fake: false };
   const [, algo, base64] = sri;
@@ -103,7 +103,7 @@ export function hashForms(hash: string): { literals: string[]; fake: boolean } {
 }
 
 /** Nix's base-32 encoding, which reads the bytes from the end. */
-export function toNix32(bytes: Uint8Array): string {
+function toNix32(bytes: Uint8Array): string {
   const length = Math.ceil((bytes.length * 8) / 5);
   let out = "";
   for (let n = length - 1; n >= 0; n--) {

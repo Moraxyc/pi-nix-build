@@ -50,7 +50,7 @@ const HINTS = {
   },
 } as const;
 
-export type ErrorHintKind = keyof typeof HINTS;
+type ErrorHintKind = keyof typeof HINTS;
 
 export interface ErrorHint {
   kind: ErrorHintKind;
@@ -62,7 +62,7 @@ export interface ErrorHint {
   detail?: string;
 }
 
-export interface DiagnosableBuild {
+interface DiagnosableBuild {
   drv: string;
   name: string;
   status: Status;

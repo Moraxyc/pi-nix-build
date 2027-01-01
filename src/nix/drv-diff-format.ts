@@ -167,7 +167,7 @@ function countMap(items: readonly string[]): Map<string, number> {
   return counts;
 }
 
-export function pairByGroup(
+function pairByGroup(
   oldKeys: readonly string[],
   newKeys: readonly string[],
   keyFn: (key: string) => string,

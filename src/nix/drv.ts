@@ -15,7 +15,7 @@ const MAX_CONTEXT_INPUTS = 30;
 const MAX_CONTEXT_SCRIPT_LINES = 20;
 const MAX_CONTEXT_SCRIPT_CHARS = 1_200;
 
-export interface DrvOutput {
+interface DrvOutput {
   name: string;
   path?: string;
   hashAlgo?: string;
@@ -125,7 +125,7 @@ export async function readDrvContexts(
 }
 
 /** Extracts concise, generic derivation context for failure summaries. */
-export function extractDrvContext(drv: ParsedDrv, phase?: string): DrvContext {
+function extractDrvContext(drv: ParsedDrv, phase?: string): DrvContext {
   const attrs = collectDrvAttrs(drv);
   const nativeBuildInputs = collectStoreItems(attrs.get("nativeBuildInputs"));
   const buildInputs = collectStoreItems(attrs.get("buildInputs"));

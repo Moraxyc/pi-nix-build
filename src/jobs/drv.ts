@@ -32,7 +32,7 @@ export interface DrvQuery {
   ignoreCase?: boolean;
 }
 
-export interface InspectDrvOptions extends Omit<DrvQuery, "drv"> {
+interface InspectDrvOptions extends Omit<DrvQuery, "drv"> {
   phase?: string;
 }
 
@@ -60,7 +60,7 @@ export async function jobDrv(job: Job, query: DrvQuery): Promise<string> {
  * Formats a detailed inspection of a parsed `.drv` for `nix_jobs action: "drv"`.
  * With `options.pattern`, searches across all env and structuredAttrs entries instead.
  */
-export function formatDrvInspection(
+function formatDrvInspection(
   drv: ParsedDrv,
   drvPath: string,
   options: InspectDrvOptions = {},

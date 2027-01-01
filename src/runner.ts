@@ -27,7 +27,7 @@ export interface NixRun {
   done: Promise<NixExit>;
 }
 
-export interface NixExit {
+interface NixExit {
   code: number | null;
   cancelled: boolean;
   stdout: string;

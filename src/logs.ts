@@ -34,13 +34,13 @@ export interface LogQuery {
   limit?: number;
 }
 
-export interface QueryResult {
+interface QueryResult {
   summary: string;
   body: string;
 }
 
 /** Filters or slices builder log lines with 1-based line numbers and byte-bounded output. */
-export function queryLines(lines: readonly string[], query: Omit<LogQuery, "drv">): QueryResult {
+function queryLines(lines: readonly string[], query: Omit<LogQuery, "drv">): QueryResult {
   const limit = query.limit ?? DEFAULT_LOG_LIMIT;
   const { offset, pattern } = query;
   const total = lines.length;
