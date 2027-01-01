@@ -42,6 +42,11 @@ English | [简体中文](../zh/development.md)
     ├── nix/
     │   ├── diagnostics.ts     # Structured root-cause hints for common Nix errors
     │   ├── drv.ts             # nix derivation show reader and derivation context extractor
+    │   ├── drv-diff.ts        # Causal .drv diff against an earlier matching derivation
+    │   ├── drv-diff-format.ts # Value, env, and input formatting for .drv diffs
+    │   ├── drv-match.ts       # Pairs planned derivations with earlier session .drv paths
+    │   ├── drv-session.ts     # Session .drv baselines per target
+    │   ├── frontier.ts        # Rebuild frontier of a dry-run plan
     │   ├── events.ts          # @nix internal-json parser
     │   ├── excerpt.ts         # Error excerpt of a builder log
     │   ├── hash-sites.ts      # Finds where a mismatched fixed-output hash is written

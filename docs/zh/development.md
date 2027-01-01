@@ -42,6 +42,11 @@
     ├── nix/
     │   ├── diagnostics.ts     # 高频 Nix 错误的结构化根因提示分类器
     │   ├── drv.ts             # nix derivation show 读取器与失败推导上下文提取器
+    │   ├── drv-diff.ts        # 与此前匹配的 .drv 做因果差异比对
+    │   ├── drv-diff-format.ts # .drv 差异中取值、env 与输入的格式化
+    │   ├── drv-match.ts       # 将待构建推导与会话中此前的 .drv 路径配对
+    │   ├── drv-session.ts     # 按目标记录的会话 .drv 基线
+    │   ├── frontier.ts        # dry-run 计划的重编前沿
     │   ├── events.ts          # @nix internal-json 解析器
     │   ├── excerpt.ts         # 构建日志报错摘录
     │   ├── hash-sites.ts      # 定位不匹配的固定输出 hash 写在何处
