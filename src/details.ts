@@ -3,7 +3,13 @@ import type { DrvContext } from "./nix/drv.ts";
 import type { LogExcerpt } from "./nix/excerpt.ts";
 import type { RebuildFrontier } from "./nix/frontier.ts";
 import type { HashSites } from "./nix/hash-sites.ts";
-import type { BuildState, HashMismatch, Status, TransferKind } from "./nix/state.ts";
+import {
+  type BuildState,
+  type HashMismatch,
+  isActive,
+  type Status,
+  type TransferKind,
+} from "./nix/state.ts";
 import { storeName } from "./nix/store.ts";
 import { type BuildProfile, computeProfile } from "./profile.ts";
 import type { FailureRepeat } from "./runs.ts";
@@ -176,7 +182,6 @@ export function snapshot(
 ): BuildDetails {
   const finished = base.status !== "running";
   const dryRunDone = finished && Boolean(base.dryRun) && base.status === "succeeded";
-  const active = (status: Status) => status === "running" || status === "failed";
   let tree: TreeNode[] | undefined;
   let inTree: ReadonlySet<string>;
   if (finished && !dryRunDone) {
@@ -189,7 +194,7 @@ export function snapshot(
     tree = dependencyForest([...state.builds.keys()], inputsOf, (drv) =>
       dryRunDone
         ? (state.builds.get(drv)?.status ?? "planned") === "planned"
-        : active(state.builds.get(drv)?.status ?? "planned"),
+        : isActive(state.builds.get(drv)?.status),
     );
     inTree = new Set(forestDrvs(tree));
   }

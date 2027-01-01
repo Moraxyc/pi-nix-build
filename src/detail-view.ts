@@ -13,7 +13,7 @@ import type { TransferView } from "./details.ts";
 import { formatPeer } from "./format.ts";
 import type { LiveRun } from "./live.ts";
 import { hasNotableFrontier } from "./nix/frontier.ts";
-import type { Build } from "./nix/state.ts";
+import { type Build, isActive } from "./nix/state.ts";
 import { computeProfile, DEFAULT_TOP_N } from "./profile.ts";
 import {
   finishedLine,
@@ -489,7 +489,7 @@ export class DetailView implements Component {
       const forest = dependencyForest(
         [...state.builds.keys()],
         (drv) => this.run.inputsOf(drv),
-        this.onlyActive ? (drv) => isActive(state.builds.get(drv)) : () => true,
+        this.onlyActive ? (drv) => isActive(state.builds.get(drv)?.status) : () => true,
       );
       const buildRows: TreeLine[] = [];
       const walk = (nodes: TreeNode[], indent: string, depth: number) => {
@@ -686,7 +686,7 @@ export class DetailView implements Component {
     const index = this.rows.findIndex((row) => row.drv === this.selected);
     const active = this.rows
       .map((row, i) => ({ drv: row.drv, i }))
-      .filter((row) => row.drv && isActive(builds.get(row.drv)));
+      .filter((row) => row.drv && isActive(builds.get(row.drv)?.status));
     if (step < 0) active.reverse();
     const next = active.find((row) => (row.i - index) * step > 0) ?? active[0];
     if (next?.drv) this.select(next.drv);
@@ -719,10 +719,6 @@ function runInTerminal(command: string, file: string): Promise<string | undefine
       resolve(code === 0 ? undefined : `${command} exited with ${code ?? signal}`),
     );
   });
-}
-
-function isActive(build: Build | undefined): boolean {
-  return build?.status === "running" || build?.status === "failed";
 }
 
 function inside(pane: Pane, event: TuiMouseEvent): boolean {

@@ -25,7 +25,7 @@ import {
 } from "./nix/frontier.ts";
 import { buildDrvSubgraph, DependencyGraph, topLevelDrvs } from "./nix/graph.ts";
 import { findHashSites, type HashSites } from "./nix/hash-sites.ts";
-import { type Build, type BuildState, extraErrors } from "./nix/state.ts";
+import { type Build, type BuildState, extraErrors, isActive } from "./nix/state.ts";
 import { formatProfileText } from "./profile.ts";
 import { formatFrontierText } from "./render.ts";
 import { buildLogPath, readBuildLogs, runNix, writePlainLog } from "./runner.ts";
@@ -105,10 +105,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
     const tree = dependencyForest(
       [...run.state.builds.keys()],
       (drv) => graph.inputsOf(drv),
-      (drv) => {
-        const s = run.state.builds.get(drv)?.status;
-        return s === "running" || s === "failed";
-      },
+      (drv) => isActive(run.state.builds.get(drv)?.status),
     );
     runningTreeCache = { key, tree, inTree: new Set(forestDrvs(tree)) };
     return runningTreeCache;

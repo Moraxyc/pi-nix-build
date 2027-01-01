@@ -47,6 +47,11 @@ export function logLine(raw: string): string {
 /** `blocked`: not built because a dependency failed. */
 export type Status = "planned" | "running" | "done" | "failed" | "blocked";
 
+/** Builds the running view and the detail-view filter keep. */
+export function isActive(status: Status | undefined): boolean {
+  return status === "running" || status === "failed";
+}
+
 export interface Build {
   drv: string;
   name: string;
