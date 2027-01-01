@@ -12,7 +12,6 @@ import {
 import type { TransferView } from "./details.ts";
 import { formatPeer } from "./format.ts";
 import type { LiveRun } from "./live.ts";
-import { hasNotableFrontier } from "./nix/frontier.ts";
 import { type Build, isActive } from "./nix/state.ts";
 import { computeProfile, DEFAULT_TOP_N } from "./profile.ts";
 import {
@@ -445,10 +444,9 @@ export class DetailView implements Component {
     if (cacheKey && this.cachedSummary?.key === cacheKey) return this.cachedSummary.lines;
     let lines: string[];
     if (details.dryRun) {
-      lines =
-        details.frontier && hasNotableFrontier(details.frontier)
-          ? ["", ...renderFrontier(details.frontier, { expanded: true, indent: " " }, this.theme)]
-          : ["", ` ${this.theme.fg("dim", "No timing profile for dry-run previews.")}`];
+      lines = details.frontier
+        ? ["", ...renderFrontier(details.frontier, { expanded: true, indent: " " }, this.theme)]
+        : ["", ` ${this.theme.fg("dim", "No timing profile for dry-run previews.")}`];
     } else {
       const profile =
         !running && details.profile

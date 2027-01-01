@@ -236,10 +236,8 @@ function renderFinished(
 ): string[] {
   const lines = [finishedLine(details, theme)];
 
-  if (details.dryRun && details.status === "succeeded") {
-    if (details.frontier && hasNotableFrontier(details.frontier)) {
-      lines.push(...renderFrontier(details.frontier, { expanded, indent: "  " }, theme));
-    }
+  if (details.dryRun && details.status === "succeeded" && details.frontier) {
+    lines.push(...renderFrontier(details.frontier, { expanded, indent: "  " }, theme));
   }
 
   if (details.dryRun && details.status === "succeeded" && details.tree?.length) {
