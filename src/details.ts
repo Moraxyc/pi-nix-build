@@ -7,7 +7,7 @@ import type { BuildState, HashMismatch, Status, TransferKind } from "./nix/state
 import { storeName } from "./nix/store.ts";
 import { type BuildProfile, computeProfile } from "./profile.ts";
 import type { FailureRepeat } from "./runs.ts";
-import { dependencyForest, type TreeNode } from "./tree.ts";
+import { dependencyForest, forestDrvs, type TreeNode } from "./tree.ts";
 
 // Tool result details: plain JSON, persisted in the session and read by the renderer.
 
@@ -191,15 +191,7 @@ export function snapshot(
         ? (state.builds.get(drv)?.status ?? "planned") === "planned"
         : active(state.builds.get(drv)?.status ?? "planned"),
     );
-    const seen = new Set<string>();
-    const collect = (nodes: TreeNode[]) => {
-      for (const node of nodes) {
-        seen.add(node.drv);
-        collect(node.children);
-      }
-    };
-    collect(tree);
-    inTree = seen;
+    inTree = new Set(forestDrvs(tree));
   }
   const counts: Counts = {
     builds: emptyCounts(),

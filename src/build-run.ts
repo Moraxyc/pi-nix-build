@@ -30,7 +30,7 @@ import { formatProfileText } from "./profile.ts";
 import { formatFrontierText } from "./render.ts";
 import { buildLogPath, readBuildLogs, runNix, writePlainLog } from "./runner.ts";
 import type { SessionRuns } from "./runs.ts";
-import { dependencyForest, pruneForest, type TreeNode } from "./tree.ts";
+import { dependencyForest, forestDrvs, pruneForest, type TreeNode } from "./tree.ts";
 
 /** Failed derivations whose logs a summary shows; the rest are only named. */
 const MAX_SHOWN_FAILURES = 3;
@@ -110,15 +110,7 @@ export async function startCommand(command: BuildCommand, options: RunOptions): 
         return s === "running" || s === "failed";
       },
     );
-    const inTree = new Set<string>();
-    const collect = (nodes: TreeNode[]) => {
-      for (const node of nodes) {
-        inTree.add(node.drv);
-        collect(node.children);
-      }
-    };
-    collect(tree);
-    runningTreeCache = { key, tree, inTree };
+    runningTreeCache = { key, tree, inTree: new Set(forestDrvs(tree)) };
     return runningTreeCache;
   };
 

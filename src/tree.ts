@@ -63,7 +63,7 @@ export function pruneForest(roots: readonly TreeNode[], maxRows: number): Pruned
   if (roots.length > maxRows) {
     const shownCount = maxRows > 1 ? maxRows - 1 : 1;
     const rows = roots.slice(0, shownCount).map((root) => {
-      const hiddenDrvs = collectDescendants(root);
+      const hiddenDrvs = forestDrvs(root.children);
       return { drv: root.drv, prefix: "", hiddenDescendants: hiddenDrvs.length, hiddenDrvs };
     });
     return { rows, omittedRoots: roots.length - shownCount };
@@ -85,7 +85,7 @@ export function pruneForest(roots: readonly TreeNode[], maxRows: number): Pruned
       const last = index === nodes.length - 1;
       const branch = depth === 0 ? "" : last ? "└─ " : "├─ ";
       const cut = depth === chosenDepth && node.children.length > 0;
-      const hiddenDrvs = cut ? collectDescendants(node) : [];
+      const hiddenDrvs = cut ? forestDrvs(node.children) : [];
       rows.push({
         drv: node.drv,
         prefix: `${indent}${branch}`,
@@ -110,14 +110,15 @@ function countByDepth(nodes: readonly TreeNode[], counts: number[], depth: numbe
   }
 }
 
-function collectDescendants(root: TreeNode): string[] {
+/** Every drv in `nodes` and below them. */
+export function forestDrvs(nodes: readonly TreeNode[]): string[] {
   const drvs: string[] = [];
-  const visit = (nodes: readonly TreeNode[]) => {
-    for (const node of nodes) {
+  const visit = (level: readonly TreeNode[]) => {
+    for (const node of level) {
       drvs.push(node.drv);
       visit(node.children);
     }
   };
-  visit(root.children);
+  visit(nodes);
   return drvs;
 }
